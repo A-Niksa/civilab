@@ -86,95 +86,79 @@ main.shell { flex: 1; }
 .access { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: .78rem; margin-top: 21px; }
 .access .icon { width: 15px; height: 15px; }
 .hero-figure {
-  position: relative; display: grid; grid-template-rows: 1fr auto; margin: 0;
-  min-width: 0; overflow: hidden; isolation: isolate; border: 1px solid var(--line); border-radius: 20px;
-  background: radial-gradient(ellipse at 42% 42%, var(--raised), var(--panel) 76%);
+  position: relative; min-width: 0; overflow: hidden; isolation: isolate;
+  border: 1px solid var(--line); border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 49%, var(--raised), var(--panel) 76%);
 }
-.hero-visual { position: relative; display: grid; place-items: center; aspect-ratio: 1.64; min-height: 240px; padding: 18px; }
-.hero-visual::before, .lesson-figure::before {
+.hero-visual { position: relative; display: grid; place-items: center; aspect-ratio: 1.64; min-height: 210px; padding: 18px; }
+.hero-visual::before, .journey-visual::before {
   content: ''; pointer-events: none; position: absolute; inset: 0;
   background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 24px 24px; mask-image: radial-gradient(ellipse at center, #000 32%, transparent 93%);
 }
+.hero-visual::after {
+  content: ''; position: absolute; bottom: 14%; left: 25%; width: 50%; height: 12%;
+  background: radial-gradient(ellipse, var(--shadow), transparent 70%);
+}
 .hero-visual img {
-  position: relative; width: min(100%, 460px); height: 100%; max-height: 306px;
-  object-fit: contain; filter: drop-shadow(0 13px 15px var(--shadow));
+  position: relative; z-index: 1; width: clamp(140px, 42%, 235px); height: auto;
+  filter: drop-shadow(0 13px 15px var(--shadow));
 }
-.hero-figure figcaption {
-  position: relative; display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  padding: 11px 17px; border-top: 1px solid var(--line); background: var(--panel);
+.hero-visual .light, [data-theme="light"] .hero-visual .dark { display: none; }
+[data-theme="light"] .hero-visual .light { display: block; }
+.student-journey { border-top: 1px solid var(--line); padding-block: 36px 46px; scroll-margin-top: 18px; }
+.journey-intro {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+  align-items: end; gap: 18px 34px; margin-bottom: 22px;
 }
-.hero-figure figcaption small, .hero-figure figcaption strong { display: block; }
-.hero-figure figcaption small { color: var(--dim); font-size: .73rem; }
-.hero-figure figcaption strong { font-size: .91rem; font-weight: 720; }
-.hero-figure figcaption .icon-button { min-height: 36px; width: 36px; color: var(--highlight); }
-.hero-figure figcaption .icon { width: 16px; height: 16px; }
-.lesson-story { border-top: 1px solid var(--line); padding-block: 36px 46px; scroll-margin-top: 18px; }
-.lesson-intro {
-  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
-  align-items: end; gap: 18px 34px; margin-bottom: 20px;
-}
-.lesson-intro .kicker { color: var(--highlight); font-weight: 730; font-size: .78rem; }
-.lesson-intro h2 { font-size: clamp(1.7rem, 3.2vw, 2.6rem); font-weight: 820; letter-spacing: -.035em; line-height: 1.4; margin-top: 5px; }
-.lesson-intro > p { color: var(--muted); font-size: .93rem; line-height: 1.9; padding-bottom: 5px; }
-.lesson-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; padding: 0; margin: 0; list-style: none; }
-.lesson-card { overflow: hidden; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
-.lesson-figure {
-  display: grid; place-items: center; position: relative; min-height: 158px;
+.journey-intro .kicker { color: var(--highlight); font-weight: 730; font-size: .78rem; }
+.journey-intro h2 { font-size: clamp(1.7rem, 3.2vw, 2.6rem); font-weight: 820; letter-spacing: -.035em; line-height: 1.4; margin-top: 5px; }
+.journey-intro > p { color: var(--muted); font-size: .93rem; line-height: 1.9; padding-bottom: 2px; }
+.journey-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; padding: 0; margin: 0; list-style: none; }
+.journey-step { overflow: hidden; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.journey-visual {
+  display: grid; place-items: center; position: relative; min-height: 153px; padding: 13px;
   border-bottom: 1px solid var(--line); background: var(--surface);
 }
-.lesson-figure::before { background-size: 18px 18px; }
-.shear-diagram { position: relative; width: min(92%, 272px); height: 138px; direction: ltr; }
-.shear-half {
-  position: absolute; width: 54%; height: 38px; left: 23%;
-  border: 1px solid var(--dim); background: color-mix(in srgb, var(--raised), var(--muted) 12%);
+.journey-visual::before { background-size: 18px 18px; }
+.journey-sample {
+  position: relative; width: min(100%, 235px); min-height: 119px;
+  display: grid; align-content: center; gap: 5px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
 }
-.shear-upper { top: 36px; border-radius: 8px 8px 0 0; }
-.shear-lower { top: 75px; border-radius: 0 0 8px 8px; }
-.shear-half::after {
-  content: ''; position: absolute; inset: 6px 6px 0; border: 1px solid var(--line);
-  background: repeating-linear-gradient(145deg, transparent 0 7px, var(--grid) 7px 8px), color-mix(in srgb, var(--panel), var(--highlight) 8%);
+.journey-sample-top, .journey-sample-detail { display: flex; align-items: center; gap: 7px; }
+.journey-sample-top { margin-bottom: 2px; font-size: .8rem; }
+.journey-sample-detail { color: var(--muted); font-size: .72rem; }
+.journey-sample-detail .icon { width: 14px; height: 14px; }
+.journey-icon {
+  display: grid; place-items: center; width: 24px; height: 24px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--highlight);
 }
-.shear-lower::after { inset: 0 6px 6px; }
-.shear-plane {
-  position: absolute; top: 72px; left: 16%; width: 68%; border-top: 1px dashed var(--highlight);
-  color: var(--highlight); padding-top: 46px; text-align: center; font-size: .66rem;
+.journey-icon .icon { width: 14px; height: 14px; }
+.journey-question {
+  color: var(--fg); background: var(--raised); border-radius: 6px;
+  padding: 4px 7px; font-size: .72rem; line-height: 1.65;
 }
-.shear-diagram.loaded .shear-lower { left: 16%; border-color: var(--highlight); }
-.vertical-load, .horizontal-motion { position: absolute; color: var(--highlight); font-size: .66rem; }
-.vertical-load { left: 50%; top: -1px; transform: translateX(-50%); }
-.vertical-load::after, .horizontal-motion::before {
-  content: ''; position: absolute; background: var(--highlight);
+.journey-status {
+  display: flex; width: fit-content; align-items: center; gap: 5px; border-radius: 6px;
+  padding: 1px 7px; color: var(--highlight); background: var(--raised); font-size: .72rem;
 }
-.vertical-load::after { width: 1px; height: 12px; top: 18px; left: 50%; }
-.vertical-load::before, .horizontal-motion::after {
-  content: ''; position: absolute; height: 5px; width: 5px; border-inline-end: 1px solid var(--highlight);
-  border-bottom: 1px solid var(--highlight);
-}
-.vertical-load::before { top: 24px; left: calc(50% - 2px); transform: rotate(45deg); }
-.horizontal-motion { left: 10%; bottom: -1px; }
-.horizontal-motion::before { width: 45px; height: 1px; top: -6px; left: 5px; }
-.horizontal-motion::after { left: 5px; top: -8px; transform: rotate(135deg); }
-.shear-plot { position: relative; width: min(80%, 255px); margin: 0; }
-.shear-plot canvas { display: block; width: 100%; height: auto; }
-.plot-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .66rem; }
-.plot-axis span:first-child { color: var(--highlight); }
-.plot-x { display: block; text-align: left; color: var(--muted); font-size: .65rem; }
-.lesson-copy { padding: 13px 14px 17px; }
-.lesson-copy h3 { font-size: 1rem; font-weight: 775; display: flex; align-items: center; gap: 8px; }
-.lesson-copy h3 span {
+.journey-status .icon { width: 14px; height: 14px; }
+.journey-copy { padding: 13px 14px 17px; }
+.journey-copy h3 { font-size: 1rem; font-weight: 775; display: flex; align-items: center; gap: 8px; }
+.journey-copy h3 span {
   display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
   background: var(--raised); color: var(--highlight); flex: none; font-size: .72rem;
 }
-.lesson-copy p { margin-top: 6px; color: var(--muted); font-size: .82rem; line-height: 1.92; }
-.lesson-takeaway {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px 24px;
-  margin-top: 13px; padding: 13px 15px; border: 1px solid var(--line);
+.journey-copy p { margin-top: 6px; color: var(--muted); font-size: .82rem; line-height: 1.92; }
+.journey-close {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px 22px;
+  margin-top: 13px; padding: 11px 14px; border: 1px solid var(--line);
   border-inline-start: 3px solid var(--highlight); border-radius: 11px; background: var(--raised);
 }
-.lesson-takeaway h3 { font-size: .93rem; }
-.lesson-takeaway p { max-width: 680px; color: var(--muted); font-size: .8rem; }
-.lesson-takeaway a { flex-shrink: 0; font-size: .75rem; }
+.journey-close p { color: var(--muted); font-size: .85rem; }
+.journey-close .button { flex: none; }
+
 .tai-provenance { display: inline-block; margin-top: 8px; color: var(--muted); font-size: .75rem; }
 
 .section-title, .page-top { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 17px; }
@@ -298,12 +282,11 @@ dialog::backdrop { background: #050805c9; }
   .access { margin-top: 12px; }
   .hero-figure { border-radius: 15px; }
   .hero-visual { min-height: 0; }
-  .hero-figure figcaption { padding-inline: 12px; }
-  .lesson-story { padding-block: 26px 31px; }
-  .lesson-intro, .lesson-steps { grid-template-columns: 1fr; }
-  .lesson-intro { gap: 7px; }
-  .lesson-figure { min-height: 154px; }
-  .lesson-takeaway { flex-wrap: wrap; }
+  .student-journey { padding-block: 26px 31px; }
+  .journey-intro, .journey-steps { grid-template-columns: 1fr; }
+  .journey-intro { gap: 7px; }
+  .journey-visual { min-height: 145px; }
+  .journey-close { flex-wrap: wrap; }
   .dashboard-heading { align-items: start; flex-direction: column; gap: 8px; }
   .tile { padding: 12px; min-height: 138px; }
   .tile h3 { font-size: .91rem; }
@@ -399,3 +382,15 @@ dialog::backdrop { background: #050805c9; }
 .tai-help details { margin-top: 9px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; }
 .tai-help summary { cursor: pointer; font-weight: 650; }
 .tai-help details p { margin: 6px 0 0; color: var(--muted); }
+
+.tai-equation { direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; }
+.equation-display {
+  margin-block: 9px; padding: 8px 12px; overflow-x: auto; text-align: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}
+.tai-code { min-width: 0; margin-top: 10px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
+.tai-code-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 7px; padding: 7px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.tai-code-heading > div { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; }
+.tai-code-heading strong { font-size: .79rem; }
+.tai-code-heading .button { min-height: 31px; font-size: .74rem; padding: 3px 8px; }
+.tai-code pre { margin: 0; padding: 10px 12px; max-width: 100%; overflow-x: auto; text-align: left; white-space: pre; font-size: .79rem; line-height: 1.65; }

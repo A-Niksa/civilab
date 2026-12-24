@@ -6,7 +6,7 @@ const TZ = 'Asia/Tehran';
 const panelHost = 'panel.civilab.ir';
 const publicOnly = ['civilab.ir', '37.152.177.47'].includes(location.hostname);
 const panelOnly = location.hostname === panelHost;
-const publicRoutes = ['', 'home', 'experiment', 'about'];
+const publicRoutes = ['', 'home', 'journey', 'about'];
 const loginHref = publicOnly ? 'https://' + panelHost + '/#login' : '#login';
 const homeHref = panelOnly ? 'https://civilab.ir/' : '#home';
 const number = new Intl.NumberFormat('fa-IR', {useGrouping: false});
@@ -86,7 +86,7 @@ function headerView(route) {
   const isPanel = signedIn() && !publicRoutes.includes(route);
   const items = isPanel
     ? [['dashboard','پیشخوان'],['homework','تمرین‌ها'],['resources','منابع'],['tai','TAI'], ...(manages() ? [['accounts','حساب‌های کاربری']] : [])]
-    : ['login','password'].includes(route) ? [] : [['experiment','نمونهٔ آموزشی'],['about','دربارهٔ سیویلب']];
+    : ['login','password'].includes(route) ? [] : [['journey','مسیر یک تمرین'],['about','دربارهٔ سیویلب']];
   header.classList.toggle('panel-header', Boolean(isPanel));
   header.innerHTML = `<div class="shell header-inner">
     <div class="header-actions">
@@ -104,7 +104,7 @@ const modules = [
   {id:'homework', icon:'homework', title:'تمرین‌ها', description:'مهلت‌ها و ارسال پاسخ تمرین‌ها'},
   {id:'labs', icon:'lab', title:'آزمایشگاه تعاملی', description:'کار با مدل‌های آزمایشگاهی', disabled:true},
   {id:'resources', icon:'book', title:'منابع و جزوه‌ها', description:'یادداشت‌ها و فایل‌های آموزشی'},
-  {id:'tai', icon:'tai', title:'TAI', description:'دستیار هوش مصنوعی سیویلب'}
+  {id:'tai', icon:'tai', title:'TAI', description:'دستیار هوش مصنوعی'}
 ];
 
 function tiles() {
@@ -118,83 +118,60 @@ function tiles() {
   }).join('')}</div>`;
 }
 
-function drawStoryCurve() {
-  const plot = document.querySelector('.shear-plot canvas');
-  const ctx = plot?.getContext('2d');
-  if (!ctx) return;
-  const colors = getComputedStyle(document.documentElement);
-  ctx.clearRect(0, 0, plot.width, plot.height);
-  ctx.strokeStyle = colors.getPropertyValue('--line');
-  ctx.lineWidth = 2;
-  for (const y of [26,54,82,110,138]) {
-    ctx.beginPath(); ctx.moveTo(20,y); ctx.lineTo(404,y); ctx.stroke();
-  }
-  ctx.strokeStyle = colors.getPropertyValue('--dim');
-  ctx.beginPath(); ctx.moveTo(19,15); ctx.lineTo(19,139); ctx.lineTo(410,139); ctx.stroke();
-  ctx.strokeStyle = colors.getPropertyValue('--highlight');
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(20,137);
-  ctx.bezierCurveTo(64,130,100,77,164,45);
-  ctx.bezierCurveTo(204,24,239,44,274,54);
-  ctx.bezierCurveTo(309,64,351,62,401,62);
-  ctx.stroke();
-}
-
-function specimenDiagram(loaded = false) {
-  return `<div class="shear-diagram ${loaded ? 'loaded' : ''}" aria-hidden="true">
-    <i class="shear-half shear-upper"></i><i class="shear-half shear-lower"></i>
-    ${loaded
-      ? '<span class="vertical-load">بار عمودی</span><span class="horizontal-motion">حرکت افقی</span>'
-      : '<span class="shear-plane">صفحهٔ برش</span>'}
-  </div>`;
-}
-
-function story() {
-  return `<section class="lesson-story" id="experiment" aria-labelledby="story-title">
-    <div class="lesson-intro">
+function studentJourney() {
+  return `<section class="student-journey" id="journey" aria-labelledby="journey-title">
+    <div class="journey-intro">
       <div>
-        <p class="kicker"><i class="diamond"></i> روایت یک آزمایش</p>
-        <h2 id="story-title">خاک پیش از گسیختگی چقدر در برابر برش مقاومت می‌کند؟</h2>
+        <p class="kicker"><i class="diamond"></i> مسیر دانشجو در سیویلب</p>
+        <h2 id="journey-title">یک تمرین، از صورت‌مسئله تا تحویل</h2>
       </div>
-      <p>در آزمایش برش مستقیم، جابه‌جایی دو نیمهٔ جعبه و نیروی لازم برای حرکت آن‌ها را ثبت می‌کنیم. این داده‌ها رابطهٔ نیرو و جابه‌جایی نمونه را نشان می‌دهند.</p>
+      <p>فرض کن استاد تمرین تحلیل سازه‌ها را در پنل گذاشته است. باید صورت‌مسئله را ببینی، راه‌حل را پیدا کنی و پاسخ را تا موعد مقرر بفرستی.</p>
     </div>
-    <ol class="lesson-steps">
-      <li class="lesson-card">
-        <div class="lesson-figure">${specimenDiagram()}</div>
-        <div class="lesson-copy">
-          <h3><span aria-hidden="true">۱</span> از نمونه شروع می‌کنیم</h3>
-          <p>خاک را در جعبه‌ای دونیمه قرار می‌دهیم. محل اتصال دو نیمه تعیین می‌کند نمونه در کدام صفحه برش بخورد.</p>
+    <ol class="journey-steps" role="list">
+      <li class="journey-step">
+        <div class="journey-visual" aria-hidden="true">
+          <div class="journey-sample">
+            <div class="journey-sample-top"><span class="journey-icon">${icon('homework')}</span><strong>تمرین تحلیل سازه‌ها</strong></div>
+            <div class="journey-sample-detail">${icon('file')} صورت تمرین</div>
+            <div class="journey-sample-detail">${icon('calendar')} مهلت تحویل</div>
+          </div>
+        </div>
+        <div class="journey-copy">
+          <h3><span aria-hidden="true">۱</span> می‌بینی چه کاری در پیش داری</h3>
+          <p>در پنل، صورت تمرین را باز می‌کنی و مهلت تحویل را در تقویم می‌بینی. حالا می‌دانی چه چیزی را باید آماده کنی و چقدر وقت داری.</p>
         </div>
       </li>
-      <li class="lesson-card">
-        <div class="lesson-figure">${specimenDiagram(true)}</div>
-        <div class="lesson-copy">
-          <h3><span aria-hidden="true">۲</span> نیرو وارد می‌کنیم</h3>
-          <p>بار عمودی روی نمونه قرار می‌گیرد. سپس یک نیمهٔ جعبه را افقی حرکت می‌دهیم و هم‌زمان نیروی برشی و جابه‌جایی را اندازه می‌گیریم.</p>
+      <li class="journey-step">
+        <div class="journey-visual" aria-hidden="true">
+          <div class="journey-sample">
+            <div class="journey-sample-top"><span class="journey-icon">${icon('tai')}</span><strong>پرسش از TAI</strong></div>
+            <span class="journey-question">علامت لنگر در این شکل را چطور تعیین کنم؟</span>
+            <div class="journey-sample-detail">${icon('book')} مرور جزوهٔ درس</div>
+          </div>
+        </div>
+        <div class="journey-copy">
+          <h3><span aria-hidden="true">۲</span> وقتی گیر می‌کنی، کمک می‌گیری</h3>
+          <p>وسط حل، علامت لنگر برایت مبهم می‌شود. از پنل به جزوهٔ درس برمی‌گردی یا همان سؤال مشخص را از TAI می‌پرسی و دوباره سراغ راه‌حلت می‌روی.</p>
         </div>
       </li>
-      <li class="lesson-card">
-        <div class="lesson-figure">
-          <figure class="shear-plot" aria-label="نمودار شماتیک نیروی برشی بر حسب جابه‌جایی">
-            <div class="plot-axis"><span>نیروی برشی</span><span>شماتیک</span></div>
-            <canvas width="424" height="152" aria-hidden="true"></canvas>
-            <span class="plot-x">جابه‌جایی</span>
-          </figure>
+      <li class="journey-step">
+        <div class="journey-visual" aria-hidden="true">
+          <div class="journey-sample">
+            <div class="journey-sample-top"><span class="journey-icon">${icon('file')}</span><strong>پاسخ تمرین</strong></div>
+            <span class="journey-status">${icon('check')} ارسال شده</span>
+            <div class="journey-sample-detail">${icon('upload')} جایگزینی فایل تا پایان مهلت</div>
+          </div>
         </div>
-        <div class="lesson-copy">
-          <h3><span aria-hidden="true">۳</span> نتیجه را از نمودار می‌خوانیم</h3>
-          <p>نمودار نشان می‌دهد نیروی برشی با حرکت جعبه چگونه عوض می‌شود و در چه جابه‌جایی‌ای به مقدار بیشینه می‌رسد.</p>
+        <div class="journey-copy">
+          <h3><span aria-hidden="true">۳</span> پاسخ را تحویل می‌دهی</h3>
+          <p>فایل پاسخ را بارگذاری می‌کنی و وضعیت «ارسال شده» را می‌بینی. اگر پیش از پایان مهلت چیزی را اصلاح کردی، می‌توانی فایل تازه را جایگزین کنی.</p>
         </div>
       </li>
     </ol>
-    <aside class="lesson-takeaway">
-      <div>
-        <h3>اگر بار عمودی تغییر کند چه می‌شود؟</h3>
-        <p>یک نمودار فقط رفتار یک نمونه را زیر یک بار عمودی نشان می‌دهد. برای مقایسه، آزمایش را روی نمونه‌های دیگری از همان خاک با بارهای عمودی متفاوت تکرار می‌کنیم.</p>
-      </div>
-      <a class="text-link" href="https://store.astm.org/standards/d3080_d3080m" target="_blank" rel="noopener noreferrer">مرجع روش آزمایش <bdi dir="ltr">ASTM D3080</bdi> ${icon('up')}</a>
-    </aside>
+    <div class="journey-close">
+      <p>برای دیدن تمرین‌ها و منابع درس، با شمارهٔ دانشجویی و گذرواژهٔ سیویلب وارد پنل شو.</p>
+      <a class="button primary" href="${loginHref}">ورود به پنل آموزشی ${icon('arrow')}</a>
+    </div>
   </section>`;
 }
 
@@ -202,21 +179,18 @@ function landing() {
   return `<section class="hero">
     <div class="hero-copy">
       <h1>سامانه تعاملی دروس <span>مهندسی عمران</span></h1>
-      <p>از یک پرسش در کلاس تا خواندن نتیجهٔ یک آزمایش. سیویلب مفاهیم درس را به کار آزمایشگاهی و تحلیل نتایج پیوند می‌دهد.</p>
-      <div class="actions"><a class="button primary" href="${loginHref}">ورود به پنل آموزشی ${icon('arrow')}</a><a class="button" href="#experiment">دنبال کردن آزمایش ${icon('down')}</a></div>
+      <p>سیویلب کمک می‌کند تمرین‌هایت را پیگیری کنی، برای فهم بخش‌های دشوار درس کمک بگیری و پاسخ‌هایت را به‌موقع تحویل بدهی.</p>
+      <div class="actions"><a class="button primary" href="${loginHref}">ورود به پنل آموزشی ${icon('arrow')}</a><a class="button" href="#journey">سیویلب چطور کمک می‌کند؟ ${icon('down')}</a></div>
       <div class="access">${icon('lock')} ورود دانشجویی فعلاً ویژهٔ دانشگاه صنعتی شریف است.</div>
     </div>
-    <figure class="hero-figure" aria-labelledby="hero-figure-caption">
+    <div class="hero-figure" aria-hidden="true">
       <div class="hero-visual">
-        <img src="/static/shear.webp" alt="مدل سه‌بعدی جعبهٔ برش مستقیم با یک نمونهٔ خاک در بالا" width="800" height="700">
+        <img class="dark" src="/static/symbol-dark.svg" alt="" width="240" height="240">
+        <img class="light" src="/static/symbol-light.svg" alt="" width="240" height="240">
       </div>
-      <figcaption id="hero-figure-caption">
-        <div><small>نمونهٔ آموزشی</small><strong>جعبهٔ آزمایش برش مستقیم</strong></div>
-        <a class="icon-button" href="#experiment" aria-label="رفتن به روایت آزمایش">${icon('down')}</a>
-      </figcaption>
-    </figure>
+    </div>
   </section>
-  ${story()}`;
+  ${studentJourney()}`;
 }
 
 const authMark = `<div class="auth-mark" aria-hidden="true">
@@ -374,7 +348,7 @@ const quotaPeriod = usage => usage.period === 'daily' ? 'امروز' : 'کل د�
 const examples = [
   'چرا خاک را روی الک شماره ۲۰۰ می‌شویند؟',
   'تصحیح منیسک در آزمایش هیدرومتر چیست؟',
-  'چرا قطر ذرات را روی محور لگاریتمی رسم می‌کنیم؟',
+  'کد پایتون برای محاسبهٔ خیز تیر ساده بنویس.',
   'تفاوت خمش و برش در تیر چیست؟',
   'How does a stormwater detention basin work?'
 ];
@@ -385,6 +359,42 @@ function taiQuota(quota) {
 }
 
 const engineeringRun = /([\p{Script=Latin}\p{Script=Greek}\p{N}]+(?:(?:[ \t]+|[ \t]*[./=+−×^·-][ \t]*)[\p{Script=Latin}\p{Script=Greek}\p{N}]+)*[°%]?)/u;
+const displayTex = /(\\\[[\s\S]{1,650}?\\\]|\$\$[\s\S]{1,650}?\$\$)/u;
+const inlineTex = /(\\\([^\n]{1,400}?\\\)|(?<!\$)\$(?!\$)[^$\n]{1,400}\$(?!\$))/u;
+let mathLibrary;
+
+function mathMarkup(piece, display) {
+  const size = display || piece.startsWith('\\(') ? 2 : 1;
+  const formula = piece.slice(size, -size).trim();
+  if (size === 1 && /^\d[\d.,\s]*$/.test(formula)) return esc(piece);
+  const element = display ? 'div' : 'span';
+  return `<${element} class="tai-equation${display ? ' equation-display' : ''}" dir="ltr">${esc(formula)}</${element}>`;
+}
+
+async function renderTaiMath(container) {
+  const formulas = container.querySelectorAll('.tai-equation:not([data-rendered])');
+  if (!formulas.length) return;
+  mathLibrary ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '/static/katex-0.19.1.min.js';
+    script.onload = () => resolve(window.katex);
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  let renderer;
+  try { renderer = await mathLibrary; } catch { mathLibrary = undefined; return; }
+  for (const formula of formulas) {
+    if (!formula.isConnected || formula.dataset.rendered) continue;
+    const source = formula.textContent;
+    formula.dataset.rendered = '1';
+    try {
+      renderer.render(source, formula, {
+        output:'mathml', displayMode:formula.classList.contains('equation-display'),
+        trust:false, maxExpand:50, maxSize:8, throwOnError:true
+      });
+    } catch { formula.textContent = source; }
+  }
+}
 
 function taiText(text) {
   function textLanguage(value) {
@@ -393,17 +403,38 @@ function taiText(text) {
     return latin || arabic ? (latin > arabic ? 'en' : 'fa') : null;
   }
 
-  const value = String(text ?? '');
-  const fallback = textLanguage(value) || 'fa';
-  return value.split(/\r?\n/).map(line => {
-    if (!line.trim()) return '<span class="tai-text-break" aria-hidden="true"></span>';
-    const lang = textLanguage(line) || fallback;
-    const isEnglish = lang === 'en';
-    const content = isEnglish ? esc(line) : line.split(engineeringRun).map((part, i) =>
-      i % 2 ? `<bdi dir="ltr">${esc(part)}</bdi>` : esc(part)
-    ).join('');
-    return `<p class="tai-text-line" lang="${lang}" dir="${isEnglish ? 'ltr' : 'rtl'}">${content}</p>`;
+  const blocks = String(text ?? '').split(displayTex);
+  const prose = blocks.filter((_, index) => index % 2 === 0)
+    .flatMap(block => block.split(inlineTex).filter((_, index) => index % 2 === 0)).join(' ');
+  const fallback = textLanguage(prose) || 'fa';
+  return blocks.map((block, index) => {
+    if (index % 2) return mathMarkup(block, true);
+    return block.trim().split(/\r?\n/).map(line => {
+      if (!line.trim()) return block.trim() ? '<span class="tai-text-break" aria-hidden="true"></span>' : '';
+      const segments = line.split(inlineTex);
+      const lang = textLanguage(segments.filter((_, i) => i % 2 === 0).join(' ')) || fallback;
+      const isEnglish = lang === 'en';
+      const content = segments.map((segment, i) => {
+        if (i % 2) return mathMarkup(segment, false);
+        if (isEnglish) return esc(segment);
+        return segment.split(engineeringRun).map((part, pos) =>
+          pos % 2 ? `<bdi dir="ltr">${esc(part)}</bdi>` : esc(part)
+        ).join('');
+      }).join('');
+      return `<p class="tai-text-line" lang="${lang}" dir="${isEnglish ? 'ltr' : 'rtl'}">${content}</p>`;
+    }).join('');
   }).join('');
+}
+
+function taiCode(block) {
+  if (!block) return '';
+  const names = {python:'Python', matlab:'MATLAB', octave:'Octave', r:'R', julia:'Julia', javascript:'JavaScript', excel:'Excel'};
+  return `<div class="tai-code">
+    <div class="tai-code-heading"><div><strong><bdi dir="auto">${esc(block.title)}</bdi></strong>
+      <span class="badge" dir="ltr">${names[block.language] || ''}</span></div>
+      <button class="button" type="button" data-action="copy-snippet">کپی کد</button></div>
+    <pre dir="ltr" tabindex="0"><code>${esc(block.source)}</code></pre>
+  </div>`;
 }
 
 function taiTurn(turn) {
@@ -413,7 +444,7 @@ function taiTurn(turn) {
   return `<article class="tai-turn">
     <div class="tai-question"><span>شما</span>${taiText(turn.question)}</div>
     <div class="tai-reply"><span class="tile-icon">${icon('tai')}</span><div class="tai-answer">
-      <strong>TAI</strong>${taiText(turn.answer)}
+      <strong>TAI</strong>${taiText(turn.answer)}${taiCode(turn.code)}
       ${sources}
       ${turn.status === 'general' ? '<small class="tai-provenance">دانش عمومی مهندسی</small>' : ''}
       <div class="tai-votes" role="group" aria-label="بازخورد پاسخ">
@@ -430,7 +461,7 @@ function taiView(data) {
       <section class="panel tai-chat" aria-labelledby="tai-title">
         <header class="tai-heading">
           <div class="inline"><span class="tile-icon">${icon('tai')}</span>
-            <div><h1 id="tai-title"><bdi lang="en">TAI</bdi></h1><p>دستیار آموزشی مهندسی عمران</p></div></div>
+            <div><h1 id="tai-title"><bdi lang="en">TAI</bdi></h1><p>دستیار هوش مصنوعی</p></div></div>
           <span class="badge ${data.configured ? 'good' : ''}">${data.configured ? 'آمادهٔ گفت‌وگو' : 'در انتظار اتصال'}</span>
         </header>
         <div class="tai-timeline" id="tai-timeline" role="log" aria-live="polite">
@@ -482,7 +513,10 @@ function mountTai(data) {
   const log = document.querySelector('#tai-timeline');
   const pending = document.querySelector('#tai-pending');
   const scrollBottom = () => { log.scrollTop = log.scrollHeight; };
-  if (data.turns.length) scrollBottom();
+  if (data.turns.length) {
+    scrollBottom();
+    void renderTaiMath(log).then(scrollBottom);
+  }
   log.addEventListener('click', async event => {
     const example = event.target.closest('[data-example]');
     if (example) {
@@ -523,6 +557,7 @@ function mountTai(data) {
       const turn = await api('/tai/ask', {question});
       log.querySelector('#tai-intro')?.remove();
       pending.insertAdjacentHTML('beforebegin', taiTurn(turn));
+      void renderTaiMath(log).then(scrollBottom);
       form.elements.question.value = '';
       const quota = document.querySelector('#tai-quota');
       if (quota && log.isConnected) quota.innerHTML = taiQuota(turn.usage);
@@ -582,7 +617,7 @@ function taiAdmin(data) {
       ${data.feedback.map(item => `<article class="tai-review">
         <div class="inline"><span class="badge ${item.vote === 1 ? 'good' : ''}">${item.vote === 1 ? 'مفید' : 'غیرمفید'}</span>
         <strong>${esc(item.name)} · <bdi dir="ltr">${esc(item.username)}</bdi></strong><small>${dateLabel(item.created_at)}</small></div>
-        ${taiText(item.question)}<details><summary>پاسخ TAI</summary>${taiText(item.answer)}</details>
+        ${taiText(item.question)}<details><summary>پاسخ TAI</summary>${taiText(item.answer)}${taiCode(item.code)}</details>
       </article>`).join('') || empty('هنوز بازخوردی ثبت نشده است.')}
     </div></section></div>`;
 }
@@ -755,7 +790,7 @@ function go(route) {
 
 async function render({navigation = false} = {}) {
   const version = ++renderId;
-  let route = path();
+  const route = path() === 'experiment' ? 'journey' : path();
   if (dialog.open) dialog.close();
   if (publicOnly && !publicRoutes.includes(route)) { location.replace(loginHref); return; }
   if (signedIn() && (['', 'login'].includes(route) || (panelOnly && publicRoutes.includes(route)))) { go('dashboard'); return; }
@@ -764,15 +799,14 @@ async function render({navigation = false} = {}) {
   headerView(route);
   activeHomework = null;
   activeAccounts = [];
-  if (navigation && !['experiment','about'].includes(route)) window.scrollTo(0, 0);
+  if (navigation && !['journey','about'].includes(route)) window.scrollTo(0, 0);
   try {
     let html;
     let after;
     if (publicRoutes.includes(route)) {
       html = landing();
       after = () => {
-        drawStoryCurve();
-        if (route === 'experiment') document.querySelector('#experiment').scrollIntoView();
+        if (route === 'journey') document.querySelector('#journey').scrollIntoView();
         if (route === 'about') document.querySelector('.site-footer').scrollIntoView();
       };
     } else if (route === 'login') {
@@ -820,14 +854,14 @@ async function render({navigation = false} = {}) {
     } else if (route === 'tai/admin' && user?.role === 'site_admin') {
       const data = await api('/tai/admin');
       html = taiAdmin(data);
-      after = () => { taiAdminAccounts = data.accounts; };
+      after = () => { taiAdminAccounts = data.accounts; void renderTaiMath(main); };
     } else {
       html = `<div class="workspace">${back('dashboard','پیشخوان')}${heading('صفحه پیدا نشد')}</div>`;
     }
     if (version !== renderId) return;
     main.innerHTML = html;
     after?.();
-    if (navigation && !['experiment','about'].includes(route)) main.focus({preventScroll:true});
+    if (navigation && !['journey','about'].includes(route)) main.focus({preventScroll:true});
   } catch (error) {
     if (version === renderId) main.innerHTML = `<div class="workspace">${back(user ? 'dashboard' : '', user ? 'پیشخوان' : 'صفحهٔ اصلی')}<p role="alert">${esc(error.message)}</p></div>`;
   }
@@ -843,7 +877,13 @@ document.addEventListener('click', async event => {
     try { localStorage.setItem('civilab-theme', theme); } catch {}
     button.innerHTML = icon(theme === 'light' ? 'moon' : 'sun');
     button.setAttribute('aria-label', theme === 'light' ? 'نمای تیره' : 'نمای روشن');
-    drawStoryCurve();
+  } else if (action === 'copy-snippet') {
+    try {
+      await navigator.clipboard.writeText(button.closest('.tai-code').querySelector('code').textContent);
+      banner('کد کپی شد.');
+    } catch {
+      banner('کپی خودکار ممکن نشد. می‌توانید متن کد را انتخاب کنید.');
+    }
   } else if (action === 'password-visibility') {
     const input = document.getElementById(button.getAttribute('aria-controls'));
     const visible = input.type === 'password';
