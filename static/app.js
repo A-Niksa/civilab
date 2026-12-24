@@ -118,88 +118,105 @@ function tiles() {
   }).join('')}</div>`;
 }
 
-const storyStages = [
-  {label:'نمونه', title:'آماده‌سازی نمونه', description:'نمونهٔ خاک را در جعبهٔ برش قرار می‌دهیم. محل اتصال دو نیمه، صفحهٔ برش است.'},
-  {label:'بارگذاری', title:'اعمال بار و حرکت جعبه', description:'ابتدا بار عمودی وارد می‌کنیم. سپس یک نیمهٔ جعبه را افقی حرکت می‌دهیم تا نمونه در صفحهٔ برش تغییر شکل بدهد.'},
-  {label:'نتیجه', title:'خواندن نتیجه', description:'نیروی برشی و جابه‌جایی را ثبت می‌کنیم. نمودار نشان می‌دهد نمونه در طول آزمایش چه رفتاری داشته است.'}
-];
-
-function story() {
-  const stage = storyStages[0];
-  return `<figure class="model story" id="experiment" data-stage="0" aria-labelledby="story-title">
-    <div class="visual-heading">
-      <div><p>نمونهٔ آموزشی</p><h2 id="story-title">آزمایش برش مستقیم</h2></div>
-      <span class="story-index" aria-hidden="true">${number.format(1)} / ${number.format(storyStages.length)}</span>
-    </div>
-    <div class="story-visual">
-      <div class="story-scene">
-        <img class="model-img" src="/static/shear.webp" alt="مدل سه‌بعدی نمونهٔ خاک و دو نیمهٔ جعبهٔ برش" width="800" height="700">
-        <div class="story-marker sample-marker" aria-hidden="true"><i></i><span>نمونهٔ خاک</span></div>
-        <div class="story-marker force-marker" aria-hidden="true"><span>بار عمودی</span><i></i></div>
-        <div class="story-marker move-marker" aria-hidden="true"><span>حرکت افقی</span><i></i></div>
-      </div>
-      <div class="story-result" aria-hidden="true">
-        <div class="plot"><span>نیروی برشی</span><canvas width="440" height="162"></canvas><span>جابه‌جایی</span></div>
-        <small>نمای شماتیک</small>
-      </div>
-    </div>
-    <figcaption class="story-caption">
-      <div class="story-steps" role="group" aria-label="مراحل آزمایش برش مستقیم">
-        ${storyStages.map((step, index) => `<button type="button" class="story-step" data-action="story-step" data-step="${index}" aria-pressed="${index === 0}">
-          <span>${number.format(index + 1)}</span>${step.label}</button>`).join('')}
-      </div>
-      <div class="story-detail" aria-live="polite"><strong>${stage.title}</strong><p>${stage.description}</p></div>
-    </figcaption>
-  </figure>`;
-}
-
 function drawStoryCurve() {
-  const plot = document.querySelector('.story-result canvas');
+  const plot = document.querySelector('.shear-plot canvas');
   const ctx = plot?.getContext('2d');
   if (!ctx) return;
   const colors = getComputedStyle(document.documentElement);
   ctx.clearRect(0, 0, plot.width, plot.height);
   ctx.strokeStyle = colors.getPropertyValue('--line');
   ctx.lineWidth = 2;
-  for (const y of [24,55,86,117,148]) {
-    ctx.beginPath(); ctx.moveTo(20,y); ctx.lineTo(422,y); ctx.stroke();
+  for (const y of [26,54,82,110,138]) {
+    ctx.beginPath(); ctx.moveTo(20,y); ctx.lineTo(404,y); ctx.stroke();
   }
   ctx.strokeStyle = colors.getPropertyValue('--dim');
-  ctx.beginPath(); ctx.moveTo(19,14); ctx.lineTo(19,149); ctx.lineTo(429,149); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(19,15); ctx.lineTo(19,139); ctx.lineTo(410,139); ctx.stroke();
   ctx.strokeStyle = colors.getPropertyValue('--highlight');
   ctx.lineCap = 'round';
   ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(20,147);
-  ctx.bezierCurveTo(58,140,105,73,170,40);
-  ctx.bezierCurveTo(217,16,254,51,298,60);
-  ctx.bezierCurveTo(332,67,379,66,417,66);
+  ctx.beginPath(); ctx.moveTo(20,137);
+  ctx.bezierCurveTo(64,130,100,77,164,45);
+  ctx.bezierCurveTo(204,24,239,44,274,54);
+  ctx.bezierCurveTo(309,64,351,62,401,62);
   ctx.stroke();
 }
 
-function setStoryStage(button) {
-  const index = Number(button.dataset.step);
-  const stage = storyStages[index];
-  const figure = button.closest('[data-stage]');
-  figure.dataset.stage = String(index);
-  for (const option of figure.querySelectorAll('.story-step')) {
-    option.setAttribute('aria-pressed', Number(option.dataset.step) === index);
-  }
-  figure.querySelector('.story-index').textContent = `${number.format(index + 1)} / ${number.format(storyStages.length)}`;
-  figure.querySelector('.story-detail strong').textContent = stage.title;
-  figure.querySelector('.story-detail p').textContent = stage.description;
-  if (index === 2) drawStoryCurve();
+function specimenDiagram(loaded = false) {
+  return `<div class="shear-diagram ${loaded ? 'loaded' : ''}" aria-hidden="true">
+    <i class="shear-half shear-upper"></i><i class="shear-half shear-lower"></i>
+    ${loaded
+      ? '<span class="vertical-load">بار عمودی</span><span class="horizontal-motion">حرکت افقی</span>'
+      : '<span class="shear-plane">صفحهٔ برش</span>'}
+  </div>`;
+}
+
+function story() {
+  return `<section class="lesson-story" id="experiment" aria-labelledby="story-title">
+    <div class="lesson-intro">
+      <div>
+        <p class="kicker"><i class="diamond"></i> روایت یک آزمایش</p>
+        <h2 id="story-title">خاک پیش از گسیختگی چقدر در برابر برش مقاومت می‌کند؟</h2>
+      </div>
+      <p>در آزمایش برش مستقیم، جابه‌جایی دو نیمهٔ جعبه و نیروی لازم برای حرکت آن‌ها را ثبت می‌کنیم. این داده‌ها رابطهٔ نیرو و جابه‌جایی نمونه را نشان می‌دهند.</p>
+    </div>
+    <ol class="lesson-steps">
+      <li class="lesson-card">
+        <div class="lesson-figure">${specimenDiagram()}</div>
+        <div class="lesson-copy">
+          <h3><span aria-hidden="true">۱</span> از نمونه شروع می‌کنیم</h3>
+          <p>خاک را در جعبه‌ای دونیمه قرار می‌دهیم. محل اتصال دو نیمه تعیین می‌کند نمونه در کدام صفحه برش بخورد.</p>
+        </div>
+      </li>
+      <li class="lesson-card">
+        <div class="lesson-figure">${specimenDiagram(true)}</div>
+        <div class="lesson-copy">
+          <h3><span aria-hidden="true">۲</span> نیرو وارد می‌کنیم</h3>
+          <p>بار عمودی روی نمونه قرار می‌گیرد. سپس یک نیمهٔ جعبه را افقی حرکت می‌دهیم و هم‌زمان نیروی برشی و جابه‌جایی را اندازه می‌گیریم.</p>
+        </div>
+      </li>
+      <li class="lesson-card">
+        <div class="lesson-figure">
+          <figure class="shear-plot" aria-label="نمودار شماتیک نیروی برشی بر حسب جابه‌جایی">
+            <div class="plot-axis"><span>نیروی برشی</span><span>شماتیک</span></div>
+            <canvas width="424" height="152" aria-hidden="true"></canvas>
+            <span class="plot-x">جابه‌جایی</span>
+          </figure>
+        </div>
+        <div class="lesson-copy">
+          <h3><span aria-hidden="true">۳</span> نتیجه را از نمودار می‌خوانیم</h3>
+          <p>نمودار نشان می‌دهد نیروی برشی با حرکت جعبه چگونه عوض می‌شود و در چه جابه‌جایی‌ای به مقدار بیشینه می‌رسد.</p>
+        </div>
+      </li>
+    </ol>
+    <aside class="lesson-takeaway">
+      <div>
+        <h3>اگر بار عمودی تغییر کند چه می‌شود؟</h3>
+        <p>یک نمودار فقط رفتار یک نمونه را زیر یک بار عمودی نشان می‌دهد. برای مقایسه، آزمایش را روی نمونه‌های دیگری از همان خاک با بارهای عمودی متفاوت تکرار می‌کنیم.</p>
+      </div>
+      <a class="text-link" href="https://store.astm.org/standards/d3080_d3080m" target="_blank" rel="noopener noreferrer">مرجع روش آزمایش <bdi dir="ltr">ASTM D3080</bdi> ${icon('up')}</a>
+    </aside>
+  </section>`;
 }
 
 function landing() {
   return `<section class="hero">
     <div class="hero-copy">
       <h1>سامانه تعاملی دروس <span>مهندسی عمران</span></h1>
-      <p>در این نمونهٔ آموزشی، از آماده‌سازی یک نمونهٔ خاک شروع می‌کنیم، بارگذاری را دنبال می‌کنیم و در پایان نمودار آزمایش را می‌خوانیم.</p>
-      <div class="actions"><a class="button primary" href="${loginHref}">ورود به پنل آموزشی ${icon('arrow')}</a><a class="button" href="#experiment">دیدن نمونهٔ آموزشی ${icon('down')}</a></div>
+      <p>از یک پرسش در کلاس تا خواندن نتیجهٔ یک آزمایش. سیویلب مفاهیم درس را به کار آزمایشگاهی و تحلیل نتایج پیوند می‌دهد.</p>
+      <div class="actions"><a class="button primary" href="${loginHref}">ورود به پنل آموزشی ${icon('arrow')}</a><a class="button" href="#experiment">دنبال کردن آزمایش ${icon('down')}</a></div>
       <div class="access">${icon('lock')} ورود دانشجویی فعلاً ویژهٔ دانشگاه صنعتی شریف است.</div>
     </div>
-    ${story()}
-  </section>`;
+    <figure class="hero-figure" aria-labelledby="hero-figure-caption">
+      <div class="hero-visual">
+        <img src="/static/shear.webp" alt="مدل سه‌بعدی جعبهٔ برش مستقیم با یک نمونهٔ خاک در بالا" width="800" height="700">
+      </div>
+      <figcaption id="hero-figure-caption">
+        <div><small>نمونهٔ آموزشی</small><strong>جعبهٔ آزمایش برش مستقیم</strong></div>
+        <a class="icon-button" href="#experiment" aria-label="رفتن به روایت آزمایش">${icon('down')}</a>
+      </figcaption>
+    </figure>
+  </section>
+  ${story()}`;
 }
 
 const authMark = `<div class="auth-mark" aria-hidden="true">
@@ -358,7 +375,8 @@ const examples = [
   'چرا خاک را روی الک شماره ۲۰۰ می‌شویند؟',
   'تصحیح منیسک در آزمایش هیدرومتر چیست؟',
   'چرا قطر ذرات را روی محور لگاریتمی رسم می‌کنیم؟',
-  'Why is wet sieving needed?'
+  'تفاوت خمش و برش در تیر چیست؟',
+  'How does a stormwater detention basin work?'
 ];
 
 function taiQuota(quota) {
@@ -366,15 +384,38 @@ function taiQuota(quota) {
     ${quota.reserved ? `<small>در انتظار محاسبه: ${dollar(quota.reserved)}</small>` : ''}`;
 }
 
+const engineeringRun = /([\p{Script=Latin}\p{Script=Greek}\p{N}]+(?:(?:[ \t]+|[ \t]*[./=+−×^·-][ \t]*)[\p{Script=Latin}\p{Script=Greek}\p{N}]+)*[°%]?)/u;
+
+function taiText(text) {
+  function textLanguage(value) {
+    const latin = value.match(/\p{Script=Latin}+/gu)?.length || 0;
+    const arabic = (value.match(/\p{Script=Arabic}+/gu) || []).filter(word => /\p{L}/u.test(word)).length;
+    return latin || arabic ? (latin > arabic ? 'en' : 'fa') : null;
+  }
+
+  const value = String(text ?? '');
+  const fallback = textLanguage(value) || 'fa';
+  return value.split(/\r?\n/).map(line => {
+    if (!line.trim()) return '<span class="tai-text-break" aria-hidden="true"></span>';
+    const lang = textLanguage(line) || fallback;
+    const isEnglish = lang === 'en';
+    const content = isEnglish ? esc(line) : line.split(engineeringRun).map((part, i) =>
+      i % 2 ? `<bdi dir="ltr">${esc(part)}</bdi>` : esc(part)
+    ).join('');
+    return `<p class="tai-text-line" lang="${lang}" dir="${isEnglish ? 'ltr' : 'rtl'}">${content}</p>`;
+  }).join('');
+}
+
 function taiTurn(turn) {
-  const sources = turn.sources.length ? `<details class="tai-citations"><summary>شواهد پاسخ · ${number.format(turn.sources.length)} منبع</summary>
+  const sources = turn.sources.length ? `<details class="tai-citations"><summary>منابعی که به آن‌ها رجوع کردم</summary>
     <ul>${turn.sources.map(source => `<li><strong>${esc(source.title)} · ${esc(source.locator)}</strong>
-      <blockquote dir="auto">${esc(source.quote)}</blockquote></li>`).join('')}</ul></details>` : '';
+      <blockquote>${taiText(source.quote)}</blockquote></li>`).join('')}</ul></details>` : '';
   return `<article class="tai-turn">
-    <div class="tai-question"><span>شما</span><p dir="auto">${esc(turn.question)}</p></div>
+    <div class="tai-question"><span>شما</span>${taiText(turn.question)}</div>
     <div class="tai-reply"><span class="tile-icon">${icon('tai')}</span><div class="tai-answer">
-      <strong>TAI</strong><p dir="auto">${esc(turn.answer)}</p>
+      <strong>TAI</strong>${taiText(turn.answer)}
       ${sources}
+      ${turn.status === 'general' ? '<small class="tai-provenance">دانش عمومی مهندسی</small>' : ''}
       <div class="tai-votes" role="group" aria-label="بازخورد پاسخ">
         <button type="button" class="icon-button" data-vote="1" data-turn="${turn.id}" aria-pressed="${turn.vote === 1}" title="پاسخ مفید بود" aria-label="پاسخ مفید بود">${icon('like')}</button>
         <button type="button" class="icon-button" data-vote="-1" data-turn="${turn.id}" aria-pressed="${turn.vote === -1}" title="پاسخ مفید نبود" aria-label="پاسخ مفید نبود">${icon('dislike')}</button>
@@ -389,20 +430,20 @@ function taiView(data) {
       <section class="panel tai-chat" aria-labelledby="tai-title">
         <header class="tai-heading">
           <div class="inline"><span class="tile-icon">${icon('tai')}</span>
-            <div><h1 id="tai-title"><bdi lang="en">TAI</bdi></h1><p>دستیار هوش مصنوعی درس ژئوتکنیک</p></div></div>
-          <span class="badge ${data.configured ? 'good' : ''}">${data.configured ? 'متصل به منابع درس' : 'در انتظار اتصال'}</span>
+            <div><h1 id="tai-title"><bdi lang="en">TAI</bdi></h1><p>دستیار آموزشی مهندسی عمران</p></div></div>
+          <span class="badge ${data.configured ? 'good' : ''}">${data.configured ? 'آمادهٔ گفت‌وگو' : 'در انتظار اتصال'}</span>
         </header>
         <div class="tai-timeline" id="tai-timeline" role="log" aria-live="polite">
           ${data.turns.length ? data.turns.map(taiTurn).join('') : `<div class="tai-intro" id="tai-intro">
             <span class="tile-icon">${icon('tai')}</span><h2>از TAI بپرس</h2>
-            <p>پرسشت را به فارسی یا انگلیسی دربارهٔ آزمایش‌های درس بنویس. TAI پاسخ را همراه با بخش مربوط از منبع نشان می‌دهد.</p>
-            <div class="tai-examples">${examples.map((example, i) => `<button class="button" type="button" data-example="${i}">${esc(example)} ${icon('up')}</button>`).join('')}</div>
+            <p>دربارهٔ مهندسی عمران، آزمایش‌های درس یا موضوعات مرتبط، به فارسی یا انگلیسی بپرس. اگر TAI از منابع سیویلب استفاده کند، آن‌ها را کنار پاسخ می‌بینی.</p>
+            <div class="tai-examples">${examples.map((example, i) => `<button class="button" type="button" data-example="${i}"><bdi dir="auto">${esc(example)}</bdi> ${icon('up')}</button>`).join('')}</div>
           </div>`}
-          <div class="tai-pending" id="tai-pending" role="status" hidden><span class="thinking-dots"><i></i><i></i><i></i></span> TAI دارد منابع درس را بررسی می‌کند…</div>
+          <div class="tai-pending" id="tai-pending" role="status" hidden><span class="thinking-dots"><i></i><i></i><i></i></span> TAI در حال آماده‌کردن پاسخ است…</div>
         </div>
         <form class="form tai-form" id="tai-form">
           <label for="tai-question">پرسش شما</label>
-          <div class="tai-composer"><textarea id="tai-question" name="question" maxlength="720" rows="2" required placeholder="مثلاً چرا در آزمایش هیدرومتر دمای آب مهم است؟"></textarea>
+          <div class="tai-composer"><textarea id="tai-question" name="question" dir="auto" maxlength="720" rows="2" required placeholder="مثلاً چرا در آزمایش هیدرومتر دمای آب مهم است؟"></textarea>
           <button type="submit" class="button primary">${icon('arrow')} ارسال</button></div>
           <p class="error" role="alert"></p>
           <div class="tai-form-note"><small class="hint">پرسشت و بخش‌های مرتبط منابع برای پاسخ‌گویی به سرویس هوش مصنوعی ارسال می‌شوند. اطلاعات شخصی در پرسش ننویسید.</small><a class="tai-help-link" href="#tai/help">راهنما و پشتیبانی</a></div>
@@ -412,7 +453,7 @@ function taiView(data) {
         <section class="panel"><h2>مصرف TAI</h2><div class="tai-quota" id="tai-quota">${taiQuota(data.usage)}</div>
           <p class="hint">${data.usage.period === 'daily' ? 'سهمیهٔ روزانه به وقت تهران تازه می‌شود.' : 'سهمیه برای کل دوره محاسبه می‌شود.'}</p>
         </section>
-        <section class="panel"><h2>دربارهٔ TAI</h2><p class="muted">TAI فقط به پرسش‌های درس ژئوتکنیک کمک می‌کند و بخش مربوط از منبع را کنار پاسخ نشان می‌دهد.</p>
+        <section class="panel"><h2>دربارهٔ TAI</h2><p class="muted">TAI به پرسش‌های عمرانی و موضوعات نزدیک به آن پاسخ می‌دهد. پاسخِ برگرفته از منابع سیویلب همراه با ارجاع نمایش داده می‌شود.</p>
           ${manages() ? `<a class="button tai-side-link" href="#tai/sources">${icon('book')} منابع TAI</a>` : ''}
           ${user.role === 'site_admin' ? `<a class="button tai-side-link" href="#tai/admin">${icon('grid')} مصرف و بازخوردها</a>` : ''}
         </section>
@@ -424,11 +465,11 @@ function taiHelp() {
   return `<div class="workspace">${back('tai','گفت‌وگو با TAI')}
     <section class="panel center-panel tai-help">
       ${heading('راهنما و پشتیبانی TAI')}
-      <details><summary>اگر پرسش درسی‌ام رد شد چه کار کنم؟</summary>
-        <p>موضوع یا نام آزمایش را دقیق بنویس. پرسش را به فارسی یا انگلیسی، بدون نویسه‌های نامرتبط، دوباره بفرست.</p>
+      <details><summary>اگر پرسش عمرانی‌ام رد شد چه کار کنم؟</summary>
+        <p>موضوع عمرانی یا ارتباط پرسشت با مهندسی عمران را روشن‌تر بنویس. پرسش را به فارسی یا انگلیسی، بدون نویسه‌های نامرتبط، دوباره بفرست.</p>
       </details>
       <details><summary>اگر پاسخ نادرست بود چه کار کنم؟</summary>
-        <p>شواهد پاسخ را باز کن و آن را با منبع درس مقایسه کن. با دکمهٔ «پاسخ مفید نبود» می‌توانی نظر خودت را ثبت کنی.</p>
+        <p>اگر پاسخت منبع دارد، بخش «منابعی که به آن‌ها رجوع کردم» را باز کن و متن را بررسی کن. با دکمهٔ «پاسخ مفید نبود» می‌توانی نظر خودت را ثبت کنی.</p>
       </details>
       <details><summary>تماس با پشتیبانی</summary>
         <p>اگر مشکل حل نشد، در تلگرام به <a class="text-link" href="https://t.me/ANiksa" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@ANiksa</bdi></a> پیام بده. گذرواژه‌ات را در پیام ننویس.</p>
@@ -541,7 +582,7 @@ function taiAdmin(data) {
       ${data.feedback.map(item => `<article class="tai-review">
         <div class="inline"><span class="badge ${item.vote === 1 ? 'good' : ''}">${item.vote === 1 ? 'مفید' : 'غیرمفید'}</span>
         <strong>${esc(item.name)} · <bdi dir="ltr">${esc(item.username)}</bdi></strong><small>${dateLabel(item.created_at)}</small></div>
-        <p dir="auto">${esc(item.question)}</p><details><summary>پاسخ TAI</summary><p dir="auto">${esc(item.answer)}</p></details>
+        ${taiText(item.question)}<details><summary>پاسخ TAI</summary>${taiText(item.answer)}</details>
       </article>`).join('') || empty('هنوز بازخوردی ثبت نشده است.')}
     </div></section></div>`;
 }
@@ -730,6 +771,7 @@ async function render({navigation = false} = {}) {
     if (publicRoutes.includes(route)) {
       html = landing();
       after = () => {
+        drawStoryCurve();
         if (route === 'experiment') document.querySelector('#experiment').scrollIntoView();
         if (route === 'about') document.querySelector('.site-footer').scrollIntoView();
       };
@@ -801,9 +843,7 @@ document.addEventListener('click', async event => {
     try { localStorage.setItem('civilab-theme', theme); } catch {}
     button.innerHTML = icon(theme === 'light' ? 'moon' : 'sun');
     button.setAttribute('aria-label', theme === 'light' ? 'نمای تیره' : 'نمای روشن');
-    if (document.querySelector('.story[data-stage="2"]')) drawStoryCurve();
-  } else if (action === 'story-step') {
-    setStoryStage(button);
+    drawStoryCurve();
   } else if (action === 'password-visibility') {
     const input = document.getElementById(button.getAttribute('aria-controls'));
     const visible = input.type === 'password';

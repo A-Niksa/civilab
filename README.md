@@ -5,7 +5,7 @@ A Persian, right-to-left course portal for the Geotechnical Laboratory, Departme
 - Sharif-only login with student numbers and staff usernames.
 - Professors and site administrators can create student accounts, publish PDF resources, and assign homework. Site administrators can also provision teaching assistants.
 - Students submit one file per homework and can replace it before the deadline. TAs, professors, and administrators can download individual submissions or a ZIP archive. Each assignment appears on a built-in Solar Hijri calendar with deadlines in Tehran time.
-- TAI answers course questions in Persian and English with evidence from the indexed course materials. Interactive labs have a coming-soon tile.
+- TAI answers civil engineering questions in Persian and English and cites the indexed course materials when they support an answer. Interactive labs have a coming-soon tile.
 
 ## Run locally
 
@@ -37,7 +37,7 @@ CiviLab's wordmarks and the 3D geotechnical illustrations come from the supplied
 
 Set `CIVILAB_DEEPSEEK_KEY` and `CIVILAB_TAI_MODEL` in the protected service environment file `/etc/civilab/tai.env` before restarting the app. Keep the environment file root-readable only. Set `CIVILAB_TAI_INPUT_RATE`, `CIVILAB_TAI_CACHE_RATE`, and `CIVILAB_TAI_OUTPUT_RATE` to the selected model’s highest prices in nanodollars per token. The optional `CIVILAB_TAI_BUDGET_NANO` is the shared total spend ceiling in integer nanodollars, with a default of 2 USD. Install Ubuntu's `poppler-utils` package for text PDF indexing.
 
-Professors and administrators can index DOCX, text PDF, and UTF-8 TXT documents through **منابع TAI**. Text is extracted and split into passages. A private PostgreSQL index stores normalized sparse vectors with Persian/English geotechnical concept dimensions. Uploaded source binaries are discarded after extraction. Students only receive short evidence quotes attached to their own answers. Rule checks and a restricted generation prompt limit use to the course, and source quotes are verified against retrieved passages before display. The generator has no tools or web access. The original course materials and demo credentials are provisioned outside Git.
+Professors and administrators can index DOCX, text PDF, and UTF-8 TXT documents through **منابع TAI**. Text is extracted and split into passages. A private PostgreSQL index stores normalized sparse vectors with Persian/English geotechnical concept dimensions. Uploaded source binaries are discarded after extraction. Source text shown to students is limited to short, verified quotes attached to their answers. Rule checks and a restricted generation prompt limit use to civil engineering and closely related subjects. Course citations are verified against retrieved passages. When useful excerpts are unavailable, TAI can answer from general engineering knowledge and labels those replies separately. The generator has no tools or web access. The original course materials and demo credentials are provisioned outside Git.
 
 To seed a course source on a new installation, run as the service user with the production database configured:
 
