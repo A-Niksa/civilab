@@ -25,6 +25,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 import rag
+import tai_chat
 import rate_limit
 
 ROOT = Path(__file__).resolve().parent
@@ -87,6 +88,7 @@ def database():
 def initialize():
     with database() as db:
         db.execute(SCHEMA + rag.SCHEMA + rate_limit.SCHEMA)
+        tai_chat.migrate_history(db)
         db.execute('ALTER TABLE users ALTER COLUMN must_change SET DEFAULT 0')
         db.execute('UPDATE users SET must_change=0 WHERE must_change<>0')
 
@@ -529,7 +531,7 @@ def application(env, start_response):
             chunks, length, cache = [data], len(data), 'no-cache'
             if file.suffix in ('.webp', '.svg', '.woff2', '.png'):
                 cache = 'public, max-age=86400'
-    except (Error, rag.RagError, rate_limit.RateError) as error:
+    except (Error, rag.RagError, rate_limit.RateError, tai_chat.ChatError) as error:
         code = error.status
         if isinstance(error, rate_limit.RateError) and error.retry_after:
             extra.append(('Retry-After', str(error.retry_after)))

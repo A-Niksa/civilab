@@ -455,15 +455,41 @@ function taiTurn(turn) {
   </article>`;
 }
 
+function taiConversations(data) {
+  const active = data.chats.map(chat => {
+    const current = chat.id === data.chat?.id;
+    return `<li class="tai-conversation">
+      <a href="#tai/${chat.id}" class="tai-conversation-link" ${current ? 'aria-current="page"' : ''}>
+        <bdi dir="auto" title="${esc(chat.title)}">${esc(chat.title)}</bdi></a>
+      <button class="icon-button" type="button" data-chat-action="rename" data-id="${chat.id}" aria-label="ویرایش عنوان" title="ویرایش عنوان">${icon('edit')}</button>
+      <button class="icon-button" type="button" data-chat-action="archive" data-id="${chat.id}" aria-label="بایگانی گفت‌وگو" title="بایگانی گفت‌وگو">${icon('archive')}</button>
+    </li>`;
+  }).join('');
+  return `<ul class="tai-conversation-list" aria-label="گفت‌وگوهای ذخیره‌شده">${active ||
+    '<li class="hint">هنوز گفت‌وگویی ذخیره نشده است.</li>'}</ul>
+    ${data.archived.length ? `<details class="tai-archive"><summary>بایگانی · ${number.format(data.archived.length)}</summary>
+      <ul class="tai-conversation-list">${data.archived.map(chat => `<li class="tai-conversation">
+        <bdi dir="auto">${esc(chat.title)}</bdi>
+        <button class="button" type="button" data-chat-action="restore" data-id="${chat.id}">بازگردانی</button></li>`).join('')}</ul></details>` : ''}`;
+}
+
 function taiView(data) {
   return `<div class="workspace tai-workspace">${back('dashboard','پیشخوان')}
     <div class="tai-layout">
+      <aside class="panel tai-conversations" aria-label="مدیریت گفت‌وگوها">
+        <button class="button tai-new-chat" type="button" data-chat-action="new">${icon('plus')} گفت‌وگوی تازه</button>
+        <details id="tai-chat-history">
+          <summary>گفت‌وگوهای من</summary>
+          <div id="tai-chat-list">${taiConversations(data)}</div>
+        </details>
+      </aside>
       <section class="panel tai-chat" aria-labelledby="tai-title">
         <header class="tai-heading">
           <div class="inline"><span class="tile-icon">${icon('tai')}</span>
             <div><h1 id="tai-title"><bdi lang="en">TAI</bdi></h1><p>دستیار هوش مصنوعی</p></div></div>
           <span class="badge ${data.configured ? 'good' : ''}">${data.configured ? 'آمادهٔ گفت‌وگو' : 'در انتظار اتصال'}</span>
         </header>
+        <p class="tai-current-chat"><bdi id="tai-chat-title" dir="auto">${esc(data.chat?.title || 'گفت‌وگوی تازه')}</bdi></p>
         <div class="tai-timeline" id="tai-timeline" role="log" aria-live="polite">
           ${data.turns.length ? data.turns.map(taiTurn).join('') : `<div class="tai-intro" id="tai-intro">
             <span class="tile-icon">${icon('tai')}</span><h2>از TAI بپرس</h2>
@@ -512,6 +538,66 @@ function mountTai(data) {
   const form = document.querySelector('#tai-form');
   const log = document.querySelector('#tai-timeline');
   const pending = document.querySelector('#tai-pending');
+  const conversations = document.querySelector('.tai-conversations');
+  const list = conversations.querySelector('#tai-chat-list');
+  const historyPanel = conversations.querySelector('#tai-chat-history');
+  const title = document.querySelector('#tai-chat-title');
+  historyPanel.open = window.matchMedia('(min-width: 761px)').matches;
+  const refreshList = () => {
+    const archiveOpen = list.querySelector('.tai-archive')?.open;
+    list.innerHTML = taiConversations(data);
+    if (archiveOpen && list.querySelector('.tai-archive')) list.querySelector('.tai-archive').open = true;
+  };
+
+  conversations.addEventListener('click', async event => {
+    const button = event.target.closest('[data-chat-action]');
+    if (!button || button.disabled) return;
+    const action = button.dataset.chatAction;
+    const id = Number(button.dataset.id);
+    const chat = [...data.chats, ...data.archived].find(item => item.id === id);
+    if (action === 'rename' && chat) {
+      const edit = openDialog('ویرایش عنوان گفت‌وگو', `<form class="form"><label>عنوان
+        <input name="title" dir="auto" maxlength="70" value="${esc(chat.title)}" required></label>
+        ${formEnd('ذخیرهٔ عنوان')}</form>`);
+      edit.elements.title.select();
+      bindForm(edit, async fields => {
+        const updated = await api('/tai/chats/' + id + '/title', {title:fields.get('title')});
+        chat.title = updated.title;
+        if (data.chat?.id === id) title.textContent = updated.title;
+        refreshList();
+        dialog.close();
+        list.querySelector('[data-chat-action="rename"][data-id="' + id + '"]')?.focus();
+      });
+      return;
+    }
+    button.disabled = true;
+    try {
+      if (action === 'new') {
+        const created = await api('/tai/chats', {});
+        if (conversations.isConnected) go('tai/' + created.id);
+      } else if (chat && (action === 'archive' || action === 'restore')) {
+        const archived = action === 'archive';
+        const updated = await api('/tai/chats/' + id + '/archive', {archived});
+        if (!conversations.isConnected) return;
+        if (archived) {
+          data.chats = data.chats.filter(item => item.id !== id);
+          data.archived.unshift({...chat, ...updated});
+          if (data.chat?.id === id) {
+            if (location.hash === '#tai') await render();
+            else go('tai');
+          } else refreshList();
+          banner('گفت‌وگو به بایگانی رفت.');
+        } else {
+          go('tai/' + id);
+          banner('گفت‌وگو بازگردانی شد.');
+        }
+      }
+    } catch (error) {
+      banner(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
   const scrollBottom = () => { log.scrollTop = log.scrollHeight; };
   if (data.turns.length) {
     scrollBottom();
@@ -548,13 +634,25 @@ function mountTai(data) {
     }
   });
   bindForm(form, async fields => {
+    const chatHash = location.hash;
+    if (chatHash !== '#tai' && chatHash !== '#tai/' + data.chat?.id) return;
     const question = String(fields.get('question')).trim();
     if (!question) throw new Error('اول پرسشت را بنویس.');
     form.elements.question.readOnly = true;
     pending.hidden = false;
     scrollBottom();
     try {
-      const turn = await api('/tai/ask', {question});
+      const turn = await api('/tai/ask', {question, chat_id:data.chat?.id ?? null});
+      if (!form.isConnected || location.hash !== chatHash) return;
+      if (turn.chat) {
+        data.chat = turn.chat;
+        if (!turn.chat.archived_at) {
+          data.chats = [turn.chat, ...data.chats.filter(chat => chat.id !== turn.chat.id)];
+          window.history.replaceState(null, '', '#tai/' + turn.chat.id);
+        }
+        title.textContent = turn.chat.title;
+        refreshList();
+      }
       log.querySelector('#tai-intro')?.remove();
       pending.insertAdjacentHTML('beforebegin', taiTurn(turn));
       void renderTaiMath(log).then(scrollBottom);
@@ -843,8 +941,8 @@ async function render({navigation = false} = {}) {
       const accounts = await api('/accounts');
       html = accountsView(accounts);
       after = () => { activeAccounts = accounts; };
-    } else if (route === 'tai') {
-      const data = await api('/tai');
+    } else if (route === 'tai' || /^tai\/\d+$/.test(route)) {
+      const data = await api(route === 'tai' ? '/tai' : '/tai/chats/' + route.split('/')[1]);
       html = taiView(data);
       after = () => mountTai(data);
     } else if (route === 'tai/help') {
@@ -878,11 +976,20 @@ document.addEventListener('click', async event => {
     button.innerHTML = icon(theme === 'light' ? 'moon' : 'sun');
     button.setAttribute('aria-label', theme === 'light' ? 'نمای تیره' : 'نمای روشن');
   } else if (action === 'copy-snippet') {
+    const code = button.closest('.tai-code').querySelector('code');
     try {
-      await navigator.clipboard.writeText(button.closest('.tai-code').querySelector('code').textContent);
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = 'کپی شد';
+      window.setTimeout(() => { button.textContent = 'کپی کد'; }, 1800);
       banner('کد کپی شد.');
     } catch {
-      banner('کپی خودکار ممکن نشد. می‌توانید متن کد را انتخاب کنید.');
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      code.parentElement.focus({preventScroll:true});
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      banner('متن کد انتخاب شد.');
     }
   } else if (action === 'password-visibility') {
     const input = document.getElementById(button.getAttribute('aria-controls'));

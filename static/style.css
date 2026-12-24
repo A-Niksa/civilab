@@ -302,8 +302,22 @@ dialog::backdrop { background: #050805c9; }
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
 
-.tai-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 16px; align-items: start; }
-.tai-chat { display: flex; flex-direction: column; padding: 0; min-height: min(660px, 85vh); overflow: hidden; }
+.tai-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; grid-template-areas: "chat conversations" "chat sidebar"; grid-template-rows: auto 1fr; gap: 16px; align-items: start; }
+.tai-conversations { grid-area: conversations; min-width: 0; margin: 0; padding: 12px; }
+.tai-conversations summary { cursor: pointer; margin-top: 9px; font-size: .86rem; }
+.tai-new-chat { width: 100%; justify-content: flex-start; }
+.tai-sidebar { grid-area: sidebar; }
+.tai-conversation-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 3px; max-height: 240px; overflow-y: auto; }
+.tai-conversation { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tai-conversation-link { flex: 1; min-width: 0; padding: 6px; border-radius: 7px; color: var(--muted); font-size: .82rem; }
+.tai-conversation > bdi, .tai-conversation-link bdi { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tai-conversation-link:hover, .tai-conversation-link[aria-current="page"] { color: var(--highlight); background: var(--raised); }
+.tai-conversation .icon-button { flex: none; width: 30px; min-height: 30px; }
+.tai-conversation .icon { width: 14px; height: 14px; }
+.tai-archive .tai-conversation { justify-content: space-between; font-size: .8rem; }
+.tai-archive .button { min-height: 29px; padding: 3px 7px; font-size: .72rem; flex: none; }
+.tai-current-chat { margin: 0; padding: 6px 21px; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.tai-chat { grid-area: chat; display: flex; flex-direction: column; padding: 0; min-height: min(660px, 85vh); overflow: hidden; }
 .tai-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 21px; border-bottom: 1px solid var(--line); }
 .tai-heading .tile-icon { width: 43px; height: 43px; margin: 0; flex: none; }
 .tai-heading h1 { font-size: 1.65rem; line-height: 1.25; }
@@ -363,7 +377,7 @@ dialog::backdrop { background: #050805c9; }
 .tai-review .inline { flex-wrap: wrap; }
 .tai-review small { color: var(--muted); }
 @media (max-width: 760px) {
-  .tai-layout { grid-template-columns: 1fr; }
+  .tai-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "conversations" "chat" "sidebar"; grid-template-rows: auto; }
   .tai-chat { min-height: 540px; }
   .tai-timeline { padding-inline: 12px; }
   .tai-heading { padding-inline: 11px; }

@@ -8,6 +8,7 @@ from pathlib import Path
 from psycopg import sql
 
 from app import database, initialize
+from tai_chat import migrate_history
 
 TABLES = ('users', 'sessions', 'files', 'homework', 'resources', 'submissions',
           'tai_sources', 'tai_chunks', 'tai_postings', 'tai_limits', 'tai_turns')
@@ -47,6 +48,7 @@ def migrate(snapshot):
                     "SELECT setval(pg_get_serial_sequence(%s, 'id'), coalesce(max(id), 1), count(*) > 0) FROM {}"
                 ).format(name), (table,))
             copied[table] = after
+        migrate_history(target)
     for table, count in copied.items():
         print(f'{table}: {count}')
 
