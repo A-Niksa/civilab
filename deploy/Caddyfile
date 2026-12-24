@@ -1,11 +1,4 @@
-civilab.ir {
-    encode zstd gzip
-    header Strict-Transport-Security "max-age=31536000"
-    reverse_proxy 127.0.0.1:8127
-}
-
-# Public landing-page preview while DNS is provisioned. The portal API is HTTPS-only.
-http://37.152.177.47 {
+(civilab_public) {
     @public {
         method GET HEAD
         path / /static/*
@@ -15,4 +8,20 @@ http://37.152.177.47 {
         reverse_proxy 127.0.0.1:8127
     }
     respond 404
+}
+
+civilab.ir {
+    header Strict-Transport-Security "max-age=31536000"
+    import civilab_public
+}
+
+panel.civilab.ir {
+    encode zstd gzip
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy 127.0.0.1:8127
+}
+
+# Public preview while DNS is provisioned. The portal API is HTTPS-only.
+http://37.152.177.47 {
+    import civilab_public
 }

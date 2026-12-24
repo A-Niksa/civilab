@@ -3,8 +3,12 @@ const header = document.querySelector('#site-header');
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 const TZ = 'Asia/Tehran';
-const preview = location.protocol === 'http:' && location.hostname === '37.152.177.47';
-const loginHref = preview ? 'https://civilab.ir/#login' : '#login';
+const panelHost = 'panel.civilab.ir';
+const publicOnly = ['civilab.ir', '37.152.177.47'].includes(location.hostname);
+const panelOnly = location.hostname === panelHost;
+const publicRoutes = ['', 'home', 'experiment', 'about'];
+const loginHref = publicOnly ? 'https://' + panelHost + '/#login' : '#login';
+const homeHref = panelOnly ? 'https://civilab.ir/' : '#home';
 const number = new Intl.NumberFormat('fa-IR', {useGrouping: false});
 const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone: TZ, day:'numeric', month:'long', year:'numeric'});
 const time = new Intl.DateTimeFormat('fa-IR', {timeZone: TZ, hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
@@ -26,12 +30,6 @@ const dayLabel = civil => date.format(Date.parse(civil + 'T12:00:00Z'));
 const dateLabel = seconds => date.format(seconds * 1000) + '، ساعت ' + time.format(seconds * 1000);
 const today = () => isoDay(Date.now());
 const roles = {student:'دانشجو', professor:'استاد', ta:'دستیار آموزشی', site_admin:'مدیر سامانه'};
-const models = [
-  {file:'shear', name:'آزمایش برش مستقیم', detail:'مقاومت برشی خاک در امتداد یک صفحه'},
-  {file:'triaxial', name:'آزمایش سه‌محوری', detail:'رفتار خاک تحت فشار همه‌جانبه'},
-  {file:'consolidation', name:'آزمایش تحکیم', detail:'نشست خاک در طول زمان'}
-];
-let modelIndex = 0;
 let user = null;
 let renderId = 0;
 let toastTimer;
@@ -46,7 +44,7 @@ function esc(value) {
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const logo = `<img class="dark" src="/static/brand-dark.svg" alt="سیویلب" width="149" height="32">
   <img class="light" src="/static/brand-light.svg" alt="سیویلب" width="149" height="32">`;
-const signedIn = () => user && !user.must_change;
+const signedIn = () => Boolean(user);
 const manages = () => user && ['site_admin','professor'].includes(user.role);
 const reviews = () => user && user.role !== 'student';
 
@@ -67,6 +65,7 @@ async function api(url, data) {
   if (!response.ok) {
     if (response.status === 401 && user) {
       user = null;
+      banner(result.error || 'برای ادامه دوباره وارد شوید.');
       go('login');
     }
     throw new Error(result.error || 'انجام درخواست ممکن نشد. دوباره امتحان کنید.');
@@ -84,30 +83,21 @@ function banner(message) {
 function headerView(route) {
   const theme = document.documentElement.dataset.theme;
   const themeButton = `<button class="icon-button" data-action="theme" aria-label="${theme === 'light' ? 'نمای تیره' : 'نمای روشن'}">${icon(theme === 'light' ? 'moon' : 'sun')}</button>`;
-  const items = signedIn()
-    ? [['dashboard','پیشخوان'],['homework','تمرین‌ها'],['resources','منابع'], ...(manages() ? [['accounts','حساب‌های کاربری']] : [])]
-    : [['','خانه'],['modules','بخش‌های سامانه'],['about','دربارهٔ سیویلب']];
+  const isPanel = signedIn() && !publicRoutes.includes(route);
+  const items = isPanel
+    ? [['dashboard','پیشخوان'],['homework','تمرین‌ها'],['resources','منابع'],['tai','TAI'], ...(manages() ? [['accounts','حساب‌های کاربری']] : [])]
+    : ['login','password'].includes(route) ? [] : [['experiment','نمونهٔ آموزشی'],['about','دربارهٔ سیویلب']];
+  header.classList.toggle('panel-header', Boolean(isPanel));
   header.innerHTML = `<div class="shell header-inner">
-    <a class="brand" href="#${signedIn() ? 'dashboard' : ''}">${logo}</a>
-    <nav class="nav" aria-label="ناوبری اصلی">${items.map(([id,label]) => `<a href="#${id}" ${route === id ? 'class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
-    <div class="header-actions">${themeButton}${user
-      ? `${signedIn() ? `<a class="icon-button" href="#password" aria-label="تغییر گذرواژه" title="تغییر گذرواژه">${icon('user')}</a>` : ''}
+    <div class="header-actions">
+      ${user ? `${isPanel ? `<a class="icon-button" href="#password" aria-label="تغییر گذرواژه" title="تغییر گذرواژه">${icon('user')}</a>` : ''}
         <button class="button" data-action="logout">${icon('logout')} خروج</button>`
-      : `<a class="button" href="${loginHref}">${icon('lock')} ورود به سیویلب</a>`}</div>
+      : route !== 'login' ? `<a class="button" href="${loginHref}">${icon('lock')} ورود به پنل</a>` : ''}
+      ${themeButton}
+    </div>
+    ${items.length ? `<nav class="nav" aria-label="${isPanel ? 'ناوبری پنل آموزشی' : 'ناوبری سایت'}">${items.map(([id,label]) => `<a href="#${id}" ${route === id || (isPanel && route.startsWith(id + '/')) ? 'class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</nav>` : ''}
+    <a class="brand" href="${isPanel ? '#dashboard' : homeHref}">${logo}</a>
   </div>`;
-}
-
-function model(controls = true) {
-  const selected = models[modelIndex];
-  return `<figure class="model" data-model>
-    <div class="model-top"><span class="inline"><i class="dot"></i> نمای سه‌بعدی</span><span>ژئوتکنیک</span></div>
-    <div class="model-window"><img class="model-img" src="/static/${selected.file}.webp" alt="مدل سه‌بعدی ${selected.name}" width="800" height="700"></div>
-    <svg class="axis" viewBox="0 0 46 47" aria-hidden="true"><path d="M22 30V9m0 21L6 40m16-10 18 7"/><text x="20" y="7">Z</text><text x="1" y="45">X</text><text x="40" y="43">Y</text></svg>
-    <figcaption><div aria-live="polite"><strong>${selected.name}</strong><small>${selected.detail}</small></div>
-      ${controls ? `<div class="model-controls"><button class="icon-button" type="button" data-action="model-prev" aria-label="مدل قبلی">${icon('next')}</button>
-      <button class="icon-button" type="button" data-action="model-next" aria-label="مدل بعدی">${icon('prev')}</button></div>` : ''}
-    </figcaption>
-  </figure>`;
 }
 
 const modules = [
@@ -117,10 +107,10 @@ const modules = [
   {id:'tai', icon:'tai', title:'TAI', description:'دستیار هوش مصنوعی سیویلب'}
 ];
 
-function tiles(workspace) {
-  return `<div class="tiles ${workspace ? 'dashboard-tiles' : ''}">${modules.map(item => {
+function tiles() {
+  return `<div class="tiles dashboard-tiles">${modules.map(item => {
     const tag = item.disabled ? 'article' : 'a';
-    return `<${tag} class="tile ${item.disabled ? 'disabled' : ''}" ${item.disabled ? '' : `href="${workspace ? '#' + item.id : loginHref}"`}>
+    return `<${tag} class="tile ${item.disabled ? 'disabled' : ''}" ${item.disabled ? '' : `href="${'#' + item.id}"`}>
       <span class="tile-icon">${icon(item.icon)}</span>
       ${item.disabled ? '<span class="badge">به‌زودی</span>' : `<span class="end-icon">${icon('up')}</span>`}
       <h3>${item.title}</h3><p>${item.description}</p>
@@ -128,67 +118,174 @@ function tiles(workspace) {
   }).join('')}</div>`;
 }
 
+const storyStages = [
+  {label:'نمونه', title:'آماده‌سازی نمونه', description:'نمونهٔ خاک را در جعبهٔ برش قرار می‌دهیم. محل اتصال دو نیمه، صفحهٔ برش است.'},
+  {label:'بارگذاری', title:'اعمال بار و حرکت جعبه', description:'ابتدا بار عمودی وارد می‌کنیم. سپس یک نیمهٔ جعبه را افقی حرکت می‌دهیم تا نمونه در صفحهٔ برش تغییر شکل بدهد.'},
+  {label:'نتیجه', title:'خواندن نتیجه', description:'نیروی برشی و جابه‌جایی را ثبت می‌کنیم. نمودار نشان می‌دهد نمونه در طول آزمایش چه رفتاری داشته است.'}
+];
+
+function story() {
+  const stage = storyStages[0];
+  return `<figure class="model story" id="experiment" data-stage="0" aria-labelledby="story-title">
+    <div class="visual-heading">
+      <div><p>نمونهٔ آموزشی</p><h2 id="story-title">آزمایش برش مستقیم</h2></div>
+      <span class="story-index" aria-hidden="true">${number.format(1)} / ${number.format(storyStages.length)}</span>
+    </div>
+    <div class="story-visual">
+      <div class="story-scene">
+        <img class="model-img" src="/static/shear.webp" alt="مدل سه‌بعدی نمونهٔ خاک و دو نیمهٔ جعبهٔ برش" width="800" height="700">
+        <div class="story-marker sample-marker" aria-hidden="true"><i></i><span>نمونهٔ خاک</span></div>
+        <div class="story-marker force-marker" aria-hidden="true"><span>بار عمودی</span><i></i></div>
+        <div class="story-marker move-marker" aria-hidden="true"><span>حرکت افقی</span><i></i></div>
+      </div>
+      <div class="story-result" aria-hidden="true">
+        <div class="plot"><span>نیروی برشی</span><canvas width="440" height="162"></canvas><span>جابه‌جایی</span></div>
+        <small>نمای شماتیک</small>
+      </div>
+    </div>
+    <figcaption class="story-caption">
+      <div class="story-steps" role="group" aria-label="مراحل آزمایش برش مستقیم">
+        ${storyStages.map((step, index) => `<button type="button" class="story-step" data-action="story-step" data-step="${index}" aria-pressed="${index === 0}">
+          <span>${number.format(index + 1)}</span>${step.label}</button>`).join('')}
+      </div>
+      <div class="story-detail" aria-live="polite"><strong>${stage.title}</strong><p>${stage.description}</p></div>
+    </figcaption>
+  </figure>`;
+}
+
+function drawStoryCurve() {
+  const plot = document.querySelector('.story-result canvas');
+  const ctx = plot?.getContext('2d');
+  if (!ctx) return;
+  const colors = getComputedStyle(document.documentElement);
+  ctx.clearRect(0, 0, plot.width, plot.height);
+  ctx.strokeStyle = colors.getPropertyValue('--line');
+  ctx.lineWidth = 2;
+  for (const y of [24,55,86,117,148]) {
+    ctx.beginPath(); ctx.moveTo(20,y); ctx.lineTo(422,y); ctx.stroke();
+  }
+  ctx.strokeStyle = colors.getPropertyValue('--dim');
+  ctx.beginPath(); ctx.moveTo(19,14); ctx.lineTo(19,149); ctx.lineTo(429,149); ctx.stroke();
+  ctx.strokeStyle = colors.getPropertyValue('--highlight');
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(20,147);
+  ctx.bezierCurveTo(58,140,105,73,170,40);
+  ctx.bezierCurveTo(217,16,254,51,298,60);
+  ctx.bezierCurveTo(332,67,379,66,417,66);
+  ctx.stroke();
+}
+
+function setStoryStage(button) {
+  const index = Number(button.dataset.step);
+  const stage = storyStages[index];
+  const figure = button.closest('[data-stage]');
+  figure.dataset.stage = String(index);
+  for (const option of figure.querySelectorAll('.story-step')) {
+    option.setAttribute('aria-pressed', Number(option.dataset.step) === index);
+  }
+  figure.querySelector('.story-index').textContent = `${number.format(index + 1)} / ${number.format(storyStages.length)}`;
+  figure.querySelector('.story-detail strong').textContent = stage.title;
+  figure.querySelector('.story-detail p').textContent = stage.description;
+  if (index === 2) drawStoryCurve();
+}
+
 function landing() {
   return `<section class="hero">
     <div class="hero-copy">
-      <div class="kicker"><i class="diamond"></i> آزمایشگاه مجازی مهندسی عمران</div>
-      <h1>ژئوتکنیک را<span>ملموس‌تر یاد بگیر.</span></h1>
-      <p>تمرین‌ها، جزوه‌ها و مدل‌های آزمایشگاهی ژئوتکنیک، همه در سیویلب.</p>
-      <div class="actions"><a class="button primary" href="${loginHref}">ورود به سیویلب ${icon('arrow')}</a><a class="button" href="#modules">بخش‌های سامانه ${icon('down')}</a></div>
-      <div class="access">${icon('lock')} دسترسی دانشجویی فعلاً ویژهٔ دانشجویان دانشگاه صنعتی شریف است.</div>
+      <h1>سامانه تعاملی دروس <span>مهندسی عمران</span></h1>
+      <p>در این نمونهٔ آموزشی، از آماده‌سازی یک نمونهٔ خاک شروع می‌کنیم، بارگذاری را دنبال می‌کنیم و در پایان نمودار آزمایش را می‌خوانیم.</p>
+      <div class="actions"><a class="button primary" href="${loginHref}">ورود به پنل آموزشی ${icon('arrow')}</a><a class="button" href="#experiment">دیدن نمونهٔ آموزشی ${icon('down')}</a></div>
+      <div class="access">${icon('lock')} ورود دانشجویی فعلاً ویژهٔ دانشگاه صنعتی شریف است.</div>
     </div>
-    ${model()}
-  </section>
-  <section class="section" id="modules">
-    <div class="section-title"><h2>در سیویلب چه خبر است؟</h2><a class="text-link" href="${loginHref}">ورود به پیشخوان ${icon('arrow')}</a></div>
-    ${tiles(false)}
+    ${story()}
   </section>`;
+}
+
+const authMark = `<div class="auth-mark" aria-hidden="true">
+  <img class="dark" src="/static/symbol-dark.svg" width="53" height="53" alt="">
+  <img class="light" src="/static/symbol-light.svg" width="53" height="53" alt="">
+</div>`;
+
+function passwordField({id, name, label, autocomplete, hint = ''}) {
+  return `<div class="password-field">
+    <label for="${id}">${label}</label>
+    <div class="password-input">
+      <input id="${id}" type="password" name="${name}" required maxlength="128" dir="ltr"
+        autocomplete="${autocomplete}" ${hint ? `aria-describedby="${hint}"` : ''}>
+      <button class="password-visibility" type="button" data-action="password-visibility" aria-controls="${id}"
+        aria-label="نمایش ${label}" aria-pressed="false">${icon('eye')}</button>
+    </div>
+  </div>`;
 }
 
 function loginView() {
   return `<div class="login-layout">
-    <section class="panel login-panel">
-      <a class="text-link breadcrumb" href="#">${icon('next')} صفحهٔ اصلی</a>
-      <h1>ورود به سیویلب</h1>
-      <p class="muted">دسترسی دانشجویی فعلاً ویژهٔ دانشجویان دانشگاه صنعتی شریف است.</p>
+    <section class="panel login-panel" aria-labelledby="login-title">
+      <div class="auth-heading">${authMark}<h1 id="login-title">ورود به پنل سیویلب</h1></div>
       <form class="form" id="login-form">
         <label>دانشگاه<select name="university" required><option value="sharif">دانشگاه صنعتی شریف</option></select></label>
-        <label>شمارهٔ دانشجویی یا نام کاربری<input name="username" maxlength="64" required autocomplete="username" dir="ltr"></label>
-        <label>گذرواژه<input name="password" maxlength="128" type="password" required autocomplete="current-password" dir="ltr"></label>
+        <label>شمارهٔ دانشجویی یا نام کاربری<input name="username" maxlength="64" required autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false"></label>
+        ${passwordField({id:'login-password',name:'password',label:'گذرواژه',autocomplete:'current-password'})}
         <p class="error" role="alert"></p>
         <button class="button primary" type="submit">ورود ${icon('arrow')}</button>
       </form>
+      <a class="text-link auth-home" href="${homeHref}">${icon('next')} صفحهٔ اصلی سیویلب</a>
     </section>
-    ${model(false)}
   </div>`;
 }
 
 function passwordView() {
-  return `<div class="workspace"><section class="panel center-panel">
-    ${user.must_change ? '' : back('dashboard','پیشخوان')}
-    <div class="page-top"><div><h1>تغییر گذرواژه</h1><p>${user.must_change ? 'برای نخستین ورود، گذرواژهٔ موقتتان را عوض کنید.' : 'گذرواژهٔ تازه را با دست‌کم ۱۲ نویسه انتخاب کنید.'}</p></div></div>
-    <form class="form" id="password-form">
-      <label>گذرواژهٔ فعلی<input type="password" name="current" required maxlength="128" autocomplete="current-password" dir="ltr"></label>
-      <label>گذرواژهٔ تازه<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="new-password" dir="ltr"></label>
-      <label>تکرار گذرواژهٔ تازه<input type="password" name="confirm" required minlength="12" maxlength="128" autocomplete="new-password" dir="ltr"></label>
-      <p class="error" role="alert"></p><div class="actions"><button type="submit" class="button primary">ذخیرهٔ گذرواژه</button></div>
+  return `<div class="login-layout"><section class="panel login-panel" aria-labelledby="password-title">
+    ${back('dashboard','پیشخوان')}
+    <div class="auth-heading"><h1 id="password-title">تغییر گذرواژه</h1></div>
+    <form class="form" id="password-form" novalidate>
+      <input type="hidden" name="username" value="${esc(user.username)}" autocomplete="username">
+      ${passwordField({id:'current-password',name:'current',label:'گذرواژهٔ فعلی',autocomplete:'current-password'})}
+      ${passwordField({id:'new-password',name:'password',label:'گذرواژهٔ جدید',autocomplete:'new-password',hint:'password-hint'})}
+      <p id="password-hint" class="hint">گذرواژهٔ جدید باید دست‌کم ۱۲ نویسه داشته باشد.</p>
+      ${passwordField({id:'confirm-password',name:'confirm',label:'تکرار گذرواژهٔ جدید',autocomplete:'new-password'})}
+      <p class="error" role="alert"></p>
+      <button type="submit" class="button primary">ذخیرهٔ گذرواژه ${icon('arrow')}</button>
     </form>
   </section></div>`;
 }
 
+function mountPassword() {
+  const form = document.querySelector('#password-form');
+  form.addEventListener('input', event => event.target.removeAttribute('aria-invalid'));
+  bindForm(form, async data => {
+    const current = form.elements.current;
+    const password = form.elements.password;
+    const confirm = form.elements.confirm;
+    const reject = (field, message) => {
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      throw new Error(message);
+    };
+    if (current && !current.value) reject(current, 'گذرواژهٔ فعلی را وارد کنید.');
+    if ([...password.value].length < 12 || [...password.value].length > 128) {
+      reject(password, 'گذرواژهٔ جدید باید بین ۱۲ تا ۱۲۸ نویسه باشد.');
+    }
+    if (confirm.value !== password.value) reject(confirm, 'تکرار گذرواژه با گذرواژهٔ جدید یکسان نیست.');
+    if (current?.value === password.value) reject(password, 'گذرواژهٔ جدید باید با گذرواژهٔ فعلی فرق داشته باشد.');
+    const {user: updated} = await api('/password', {current:data.get('current'), password:data.get('password')});
+    user = updated;
+    form.reset();
+    banner('گذرواژه ذخیره شد.');
+    go('dashboard');
+  });
+}
+
 function dashboard() {
   const dateText = date.format(Date.now());
-  return `<div class="workspace">
-    <section class="workspace-hero">
-      <div class="workspace-copy">
-        <div class="kicker"><i class="diamond"></i> پیشخوان ${roles[user.role]} <span aria-hidden="true">·</span> ${dateText}</div>
-        <h1>سلام، ${esc(user.name)}</h1>
-        <p>تمرین‌ها، منابع و ابزارهای سیویلب در این پیشخوان در دسترس‌اند.</p>
-        ${manages() ? `<a class="text-link" href="#accounts">مدیریت حساب‌ها ${icon('arrow')}</a>` : ''}
-      </div>
-      <div class="card-art"><img src="/static/shear.webp" alt="" width="600" height="600"></div>
+  return `<div class="workspace dashboard">
+    <section class="dashboard-heading">
+      <div><div class="kicker"><i class="diamond"></i> پنل آموزشی <span aria-hidden="true">·</span> ${roles[user.role]}</div>
+      <h1>سلام، ${esc(user.name)}</h1></div>
+      <span class="dashboard-date">${icon('calendar')} ${dateText}</span>
     </section>
-    ${tiles(true)}
+    ${tiles()}
   </div>`;
 }
 
@@ -587,7 +684,7 @@ function resourceDialog() {
 
 function accountDialog(item = null) {
   const passwordInput = `<label>گذرواژهٔ موقت<input name="password" type="text" autocomplete="off" dir="ltr" minlength="12" maxlength="128" required></label>
-    <p class="hint">حداقل ۱۲ نویسه. کاربر هنگام نخستین ورود باید گذرواژه‌اش را عوض کند.</p>`;
+    <p class="hint">گذرواژه باید دست‌کم ۱۲ نویسه داشته باشد.</p>`;
   const form = openDialog(item ? 'بازنشانی گذرواژه' : 'ساخت حساب', `<form class="form">
     ${item ? `<p class="muted">${esc(item.name)} · <bdi dir="ltr">${esc(item.username)}</bdi></p>` : `
       ${user.role === 'site_admin' ? '<label>نقش<select name="role"><option value="student">دانشجو</option><option value="ta">دستیار آموزشی</option></select></label>' : ''}
@@ -619,21 +716,21 @@ async function render({navigation = false} = {}) {
   const version = ++renderId;
   let route = path();
   if (dialog.open) dialog.close();
-  if (user?.must_change && route !== 'password') { go('password'); return; }
-  if (signedIn() && ['', 'login'].includes(route)) { go('dashboard'); return; }
-  if (preview && !['','modules','about','main'].includes(route)) { location.replace(loginHref); return; }
-  if (!user && !['','login','modules','about','main'].includes(route)) { go('login'); return; }
+  if (publicOnly && !publicRoutes.includes(route)) { location.replace(loginHref); return; }
+  if (signedIn() && (['', 'login'].includes(route) || (panelOnly && publicRoutes.includes(route)))) { go('dashboard'); return; }
+  if (!user && panelOnly && publicRoutes.includes(route)) { go('login'); return; }
+  if (!user && !publicRoutes.includes(route) && route !== 'login') { go('login'); return; }
   headerView(route);
   activeHomework = null;
   activeAccounts = [];
-  if (navigation && !['modules','main','about'].includes(route)) window.scrollTo(0, 0);
+  if (navigation && !['experiment','about'].includes(route)) window.scrollTo(0, 0);
   try {
     let html;
     let after;
-    if (['', 'modules', 'about', 'main'].includes(route) && !user) {
+    if (publicRoutes.includes(route)) {
       html = landing();
       after = () => {
-        if (route === 'modules') document.querySelector('#modules').scrollIntoView();
+        if (route === 'experiment') document.querySelector('#experiment').scrollIntoView();
         if (route === 'about') document.querySelector('.site-footer').scrollIntoView();
       };
     } else if (route === 'login') {
@@ -641,18 +738,12 @@ async function render({navigation = false} = {}) {
       after = () => bindForm(document.querySelector('#login-form'), async data => {
         const result = await api('/login', Object.fromEntries(data));
         user = result.user;
-        go(user.must_change ? 'password' : 'dashboard');
+        go('dashboard');
       });
     } else if (route === 'password') {
       html = passwordView();
-      after = () => bindForm(document.querySelector('#password-form'), async data => {
-        if (data.get('password') !== data.get('confirm')) throw new Error('تکرار گذرواژه با گذرواژهٔ تازه یکسان نیست.');
-        await api('/password', Object.fromEntries(data));
-        user.must_change = false;
-        banner('گذرواژه تغییر کرد.');
-        go('dashboard');
-      });
-    } else if (route === 'dashboard' || route === 'main') {
+      after = mountPassword;
+    } else if (route === 'dashboard') {
       html = dashboard();
     } else if (route === 'homework') {
       const rows = await api('/homework');
@@ -694,7 +785,7 @@ async function render({navigation = false} = {}) {
     if (version !== renderId) return;
     main.innerHTML = html;
     after?.();
-    if (navigation && !['modules','about'].includes(route)) main.focus({preventScroll:true});
+    if (navigation && !['experiment','about'].includes(route)) main.focus({preventScroll:true});
   } catch (error) {
     if (version === renderId) main.innerHTML = `<div class="workspace">${back(user ? 'dashboard' : '', user ? 'پیشخوان' : 'صفحهٔ اصلی')}<p role="alert">${esc(error.message)}</p></div>`;
   }
@@ -710,16 +801,18 @@ document.addEventListener('click', async event => {
     try { localStorage.setItem('civilab-theme', theme); } catch {}
     button.innerHTML = icon(theme === 'light' ? 'moon' : 'sun');
     button.setAttribute('aria-label', theme === 'light' ? 'نمای تیره' : 'نمای روشن');
-  } else if (action.startsWith('model-')) {
-    modelIndex = (modelIndex + (action === 'model-next' ? 1 : -1) + models.length) % models.length;
-    const visual = button.closest('[data-model]');
-    const current = models[modelIndex];
-    visual.querySelector('img').src = '/static/' + current.file + '.webp';
-    visual.querySelector('img').alt = 'مدل سه‌بعدی ' + current.name;
-    visual.querySelector('figcaption strong').textContent = current.name;
-    visual.querySelector('figcaption small').textContent = current.detail;
+    if (document.querySelector('.story[data-stage="2"]')) drawStoryCurve();
+  } else if (action === 'story-step') {
+    setStoryStage(button);
+  } else if (action === 'password-visibility') {
+    const input = document.getElementById(button.getAttribute('aria-controls'));
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.setAttribute('aria-pressed', String(visible));
+    button.setAttribute('aria-label', (visible ? 'پنهان‌کردن ' : 'نمایش ') + input.labels[0].textContent);
+    button.innerHTML = icon(visible ? 'eye-off' : 'eye');
   } else if (action === 'logout') {
-    try { await api('/logout', {}); user = null; go(''); }
+    try { await api('/logout', {}); user = null; go('login'); }
     catch (error) { banner(error.message); }
   } else if (action === 'close-dialog') {
     dialog.close();
@@ -751,7 +844,13 @@ document.addEventListener('click', async event => {
   }
 });
 
+document.querySelector('#copyright-year').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {year:'numeric', timeZone:TZ}).format(Date.now());
+document.querySelector('.skip').addEventListener('click', event => {
+  event.preventDefault();
+  main.focus();
+  main.scrollIntoView();
+});
 window.addEventListener('hashchange', () => render({navigation:true}));
-try { if (!preview) user = (await api('/me')).user; }
+try { if (!publicOnly) user = (await api('/me')).user; }
 catch {}
 await render();

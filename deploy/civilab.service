@@ -14,7 +14,7 @@ RuntimeDirectory=civilab
 RuntimeDirectoryMode=0755
 UMask=0077
 Environment="CIVILAB_DB=dbname=civilab host=/run/postgresql user=civilab"
-Environment=CIVILAB_ORIGIN=https://civilab.ir
+Environment=CIVILAB_ORIGIN=https://panel.civilab.ir
 Environment=CIVILAB_REDIS_SOCKET=/run/redis/redis-server.sock
 Environment=PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=-/etc/civilab/tai.env

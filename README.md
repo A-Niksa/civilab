@@ -9,7 +9,7 @@ A Persian, right-to-left course portal for the Geotechnical Laboratory, Departme
 
 ## Run locally
 
-Requires Python 3.11 or later and PostgreSQL. Install `requirements.txt` into a virtual environment and set `CIVILAB_DB` to a PostgreSQL connection string for an empty database owned by the app role. The default is `dbname=civilab`. Give each bootstrap account a unique temporary password of at least 12 characters. Put the file outside the repository and restrict access to it.
+Requires Python 3.11 or later and PostgreSQL. Install `requirements.txt` into a virtual environment and set `CIVILAB_DB` to a PostgreSQL connection string for an empty database owned by the app role. The default is `dbname=civilab`. Give each bootstrap account a unique initial password of at least 12 characters. Put the file outside the repository and restrict access to it.
 
 ```json
 [
@@ -23,11 +23,11 @@ python3 app.py bootstrap /path/to/private-bootstrap.json
 python3 app.py serve
 ```
 
-Open [127.0.0.1:8000](http://127.0.0.1:8000/). Staff can add students with their Sharif student numbers. Temporary passwords must be changed on first login. The portal uses one shared Sharif course space.
+Open [127.0.0.1:8000](http://127.0.0.1:8000/). Staff can add students with their Sharif student numbers. Users go straight to the panel after sign-in and can change their password in account settings. The portal uses one shared Sharif course space.
 
 ## Production
 
-The `deploy/` directory contains the Caddy and systemd configuration for Ubuntu, with Gunicorn listening on loopback. Install Caddy and Gunicorn, create the unprivileged `civilab` service account, and install the app under `/opt/civilab`. Install PostgreSQL and the `python3-psycopg` package. Create a non-superuser database role and database named `civilab`; the service uses local peer authentication as the `civilab` OS user. On a dedicated PostgreSQL instance, include `deploy/civilab-postgresql.conf` in the cluster configuration to use Unix sockets only. The service initializes the schema. To create the initial staff accounts, run the bootstrap command as the service user with the production `CIVILAB_DB` connection string, using a temporarily readable private file and removing that copy after bootstrap. Bootstrapping leaves existing accounts in place. Configure public DNS and allow ports 80 and 443 for Caddy to obtain a certificate. Back up production with `pg_dump`. For an older SQLite installation, take a consistent snapshot while writes are stopped and run `python3 migrate_sqlite.py /path/to/snapshot.sqlite3` as the service user against an empty PostgreSQL target. The migration copies durable tables in one transaction, verifies row counts, and advances the identity sequences.
+The `deploy/` directory contains the Caddy and systemd configuration for Ubuntu, with Gunicorn listening on loopback. Install Caddy and Gunicorn, create the unprivileged `civilab` service account, and install the app under `/opt/civilab`. Install PostgreSQL and the `python3-psycopg` package. Create a non-superuser database role and database named `civilab`; the service uses local peer authentication as the `civilab` OS user. On a dedicated PostgreSQL instance, include `deploy/civilab-postgresql.conf` in the cluster configuration to use Unix sockets only. The service initializes the schema. To create the initial staff accounts, run the bootstrap command as the service user with the production `CIVILAB_DB` connection string, using a temporarily readable private file and removing that copy after bootstrap. Bootstrapping leaves existing accounts in place. Point the public DNS records for `civilab.ir` and `panel.civilab.ir` at the deployment. Allow ports 80 and 443 for Caddy to obtain the certificates. The root domain hosts the landing page and the panel subdomain serves login and authenticated routes. Back up production with `pg_dump`. For an older SQLite installation, take a consistent snapshot while writes are stopped and run `python3 migrate_sqlite.py /path/to/snapshot.sqlite3` as the service user against an empty PostgreSQL target. The migration copies durable tables in one transaction, verifies row counts, and advances the identity sequences.
 
 ## Assets
 
