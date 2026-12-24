@@ -44,8 +44,8 @@ function esc(value) {
 }
 
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
-const logo = `<img class="dark" src="/static/brand-dark.svg" alt="سیوی‌لب" width="149" height="32">
-  <img class="light" src="/static/brand-light.svg" alt="سیوی‌لب" width="149" height="32">`;
+const logo = `<img class="dark" src="/static/brand-dark.svg" alt="سیویلب" width="149" height="32">
+  <img class="light" src="/static/brand-light.svg" alt="سیویلب" width="149" height="32">`;
 const signedIn = () => user && !user.must_change;
 const manages = () => user && ['site_admin','professor'].includes(user.role);
 const reviews = () => user && user.role !== 'student';
@@ -86,14 +86,14 @@ function headerView(route) {
   const themeButton = `<button class="icon-button" data-action="theme" aria-label="${theme === 'light' ? 'نمای تیره' : 'نمای روشن'}">${icon(theme === 'light' ? 'moon' : 'sun')}</button>`;
   const items = signedIn()
     ? [['dashboard','پیشخوان'],['homework','تمرین‌ها'],['resources','منابع'], ...(manages() ? [['accounts','حساب‌های کاربری']] : [])]
-    : [['','خانه'],['modules','بخش‌های سامانه'],['about','دربارهٔ سیوی‌لب']];
+    : [['','خانه'],['modules','بخش‌های سامانه'],['about','دربارهٔ سیویلب']];
   header.innerHTML = `<div class="shell header-inner">
     <a class="brand" href="#${signedIn() ? 'dashboard' : ''}">${logo}</a>
     <nav class="nav" aria-label="ناوبری اصلی">${items.map(([id,label]) => `<a href="#${id}" ${route === id ? 'class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
     <div class="header-actions">${themeButton}${user
       ? `${signedIn() ? `<a class="icon-button" href="#password" aria-label="تغییر گذرواژه" title="تغییر گذرواژه">${icon('user')}</a>` : ''}
         <button class="button" data-action="logout">${icon('logout')} خروج</button>`
-      : `<a class="button" href="${loginHref}">${icon('lock')} ورود به سیوی‌لب</a>`}</div>
+      : `<a class="button" href="${loginHref}">${icon('lock')} ورود به سیویلب</a>`}</div>
   </div>`;
 }
 
@@ -114,7 +114,7 @@ const modules = [
   {id:'homework', icon:'homework', title:'تمرین‌ها', description:'مهلت‌ها و ارسال پاسخ تمرین‌ها'},
   {id:'labs', icon:'lab', title:'آزمایشگاه تعاملی', description:'کار با مدل‌های آزمایشگاهی', disabled:true},
   {id:'resources', icon:'book', title:'منابع و جزوه‌ها', description:'یادداشت‌ها و فایل‌های آموزشی'},
-  {id:'tai', icon:'tai', title:'تای · TAI', description:'دستیار هوش مصنوعی سیوی‌لب'}
+  {id:'tai', icon:'tai', title:'TAI', description:'دستیار هوش مصنوعی سیویلب'}
 ];
 
 function tiles(workspace) {
@@ -133,14 +133,14 @@ function landing() {
     <div class="hero-copy">
       <div class="kicker"><i class="diamond"></i> آزمایشگاه مجازی مهندسی عمران</div>
       <h1>ژئوتکنیک را<span>ملموس‌تر یاد بگیر.</span></h1>
-      <p>تمرین‌ها، جزوه‌ها و مدل‌های آزمایشگاهی ژئوتکنیک، همه در سیوی‌لب.</p>
-      <div class="actions"><a class="button primary" href="${loginHref}">ورود به سیوی‌لب ${icon('arrow')}</a><a class="button" href="#modules">بخش‌های سامانه ${icon('down')}</a></div>
+      <p>تمرین‌ها، جزوه‌ها و مدل‌های آزمایشگاهی ژئوتکنیک، همه در سیویلب.</p>
+      <div class="actions"><a class="button primary" href="${loginHref}">ورود به سیویلب ${icon('arrow')}</a><a class="button" href="#modules">بخش‌های سامانه ${icon('down')}</a></div>
       <div class="access">${icon('lock')} دسترسی دانشجویی فعلاً ویژهٔ دانشجویان دانشگاه صنعتی شریف است.</div>
     </div>
     ${model()}
   </section>
   <section class="section" id="modules">
-    <div class="section-title"><h2>در سیوی‌لب چه خبر است؟</h2><a class="text-link" href="${loginHref}">ورود به پیشخوان ${icon('arrow')}</a></div>
+    <div class="section-title"><h2>در سیویلب چه خبر است؟</h2><a class="text-link" href="${loginHref}">ورود به پیشخوان ${icon('arrow')}</a></div>
     ${tiles(false)}
   </section>`;
 }
@@ -149,7 +149,7 @@ function loginView() {
   return `<div class="login-layout">
     <section class="panel login-panel">
       <a class="text-link breadcrumb" href="#">${icon('next')} صفحهٔ اصلی</a>
-      <h1>ورود به سیوی‌لب</h1>
+      <h1>ورود به سیویلب</h1>
       <p class="muted">دسترسی دانشجویی فعلاً ویژهٔ دانشجویان دانشگاه صنعتی شریف است.</p>
       <form class="form" id="login-form">
         <label>دانشگاه<select name="university" required><option value="sharif">دانشگاه صنعتی شریف</option></select></label>
@@ -183,7 +183,7 @@ function dashboard() {
       <div class="workspace-copy">
         <div class="kicker"><i class="diamond"></i> پیشخوان ${roles[user.role]} <span aria-hidden="true">·</span> ${dateText}</div>
         <h1>سلام، ${esc(user.name)}</h1>
-        <p>تمرین‌ها، منابع و ابزارهای سیوی‌لب در این پیشخوان در دسترس‌اند.</p>
+        <p>تمرین‌ها، منابع و ابزارهای سیویلب در این پیشخوان در دسترس‌اند.</p>
         ${manages() ? `<a class="text-link" href="#accounts">مدیریت حساب‌ها ${icon('arrow')}</a>` : ''}
       </div>
       <div class="card-art"><img src="/static/shear.webp" alt="" width="600" height="600"></div>
@@ -254,13 +254,213 @@ function accountsView(items) {
       <button class="button" data-action="reset-account" data-id="${item.id}">بازنشانی گذرواژه</button></div>`).join('') || empty('هنوز حسابی در این فهرست ثبت نشده است.')}</div></section></div>`;
 }
 
-function taiView() {
-  return `<div class="workspace">${back('dashboard','پیشخوان')}
-    <section class="panel tai-panel">
-      <span class="tile-icon">${icon('tai')}</span><span class="badge">به‌زودی</span>
-      <h1>تای · <bdi lang="en">TAI</bdi></h1><p>دستیار هوش مصنوعی سیوی‌لب</p>
-      <p>گفت‌وگو با تای پس از راه‌اندازی دستیار فعال می‌شود.</p>
+const dollar = amount => new Intl.NumberFormat('fa-IR', {minimumFractionDigits:2, maximumFractionDigits:6}).format(amount / 1e9) + ' دلار';
+const usdInput = amount => (amount / 1e9).toFixed(3).replace(/\.?0+$/, '') || '0';
+const quotaPeriod = usage => usage.period === 'daily' ? 'امروز' : 'کل دوره';
+const examples = [
+  'چرا خاک را روی الک شماره ۲۰۰ می‌شویند؟',
+  'تصحیح منیسک در آزمایش هیدرومتر چیست؟',
+  'چرا قطر ذرات را روی محور لگاریتمی رسم می‌کنیم؟',
+  'Why is wet sieving needed?'
+];
+
+function taiQuota(quota) {
+  return `<span>${quotaPeriod(quota)}</span><strong>${dollar(quota.spent)} <small>از ${dollar(quota.cap)}</small></strong>
+    ${quota.reserved ? `<small>در انتظار محاسبه: ${dollar(quota.reserved)}</small>` : ''}`;
+}
+
+function taiTurn(turn) {
+  const sources = turn.sources.length ? `<details class="tai-citations"><summary>شواهد پاسخ · ${number.format(turn.sources.length)} منبع</summary>
+    <ul>${turn.sources.map(source => `<li><strong>${esc(source.title)} · ${esc(source.locator)}</strong>
+      <blockquote dir="auto">${esc(source.quote)}</blockquote></li>`).join('')}</ul></details>` : '';
+  return `<article class="tai-turn">
+    <div class="tai-question"><span>شما</span><p dir="auto">${esc(turn.question)}</p></div>
+    <div class="tai-reply"><span class="tile-icon">${icon('tai')}</span><div class="tai-answer">
+      <strong>TAI</strong><p dir="auto">${esc(turn.answer)}</p>
+      ${sources}
+      <div class="tai-votes" role="group" aria-label="بازخورد پاسخ">
+        <button type="button" class="icon-button" data-vote="1" data-turn="${turn.id}" aria-pressed="${turn.vote === 1}" title="پاسخ مفید بود" aria-label="پاسخ مفید بود">${icon('like')}</button>
+        <button type="button" class="icon-button" data-vote="-1" data-turn="${turn.id}" aria-pressed="${turn.vote === -1}" title="پاسخ مفید نبود" aria-label="پاسخ مفید نبود">${icon('dislike')}</button>
+      </div>
+    </div></div>
+  </article>`;
+}
+
+function taiView(data) {
+  return `<div class="workspace tai-workspace">${back('dashboard','پیشخوان')}
+    <div class="tai-layout">
+      <section class="panel tai-chat" aria-labelledby="tai-title">
+        <header class="tai-heading">
+          <div class="inline"><span class="tile-icon">${icon('tai')}</span>
+            <div><h1 id="tai-title"><bdi lang="en">TAI</bdi></h1><p>دستیار هوش مصنوعی درس ژئوتکنیک</p></div></div>
+          <span class="badge ${data.configured ? 'good' : ''}">${data.configured ? 'متصل به منابع درس' : 'در انتظار اتصال'}</span>
+        </header>
+        <div class="tai-timeline" id="tai-timeline" role="log" aria-live="polite">
+          ${data.turns.length ? data.turns.map(taiTurn).join('') : `<div class="tai-intro" id="tai-intro">
+            <span class="tile-icon">${icon('tai')}</span><h2>از TAI بپرس</h2>
+            <p>پرسشت را به فارسی یا انگلیسی دربارهٔ آزمایش‌های درس بنویس. TAI پاسخ را همراه با بخش مربوط از منبع نشان می‌دهد.</p>
+            <div class="tai-examples">${examples.map((example, i) => `<button class="button" type="button" data-example="${i}">${esc(example)} ${icon('up')}</button>`).join('')}</div>
+          </div>`}
+          <div class="tai-pending" id="tai-pending" role="status" hidden><span class="thinking-dots"><i></i><i></i><i></i></span> TAI دارد منابع درس را بررسی می‌کند…</div>
+        </div>
+        <form class="form tai-form" id="tai-form">
+          <label for="tai-question">پرسش شما</label>
+          <div class="tai-composer"><textarea id="tai-question" name="question" maxlength="720" rows="2" required placeholder="مثلاً چرا در آزمایش هیدرومتر دمای آب مهم است؟"></textarea>
+          <button type="submit" class="button primary">${icon('arrow')} ارسال</button></div>
+          <p class="error" role="alert"></p>
+          <div class="tai-form-note"><small class="hint">پرسشت و بخش‌های مرتبط منابع برای پاسخ‌گویی به سرویس هوش مصنوعی ارسال می‌شوند. اطلاعات شخصی در پرسش ننویسید.</small><a class="tai-help-link" href="#tai/help">راهنما و پشتیبانی</a></div>
+        </form>
+      </section>
+      <aside class="tai-sidebar">
+        <section class="panel"><h2>مصرف TAI</h2><div class="tai-quota" id="tai-quota">${taiQuota(data.usage)}</div>
+          <p class="hint">${data.usage.period === 'daily' ? 'سهمیهٔ روزانه به وقت تهران تازه می‌شود.' : 'سهمیه برای کل دوره محاسبه می‌شود.'}</p>
+        </section>
+        <section class="panel"><h2>دربارهٔ TAI</h2><p class="muted">TAI فقط به پرسش‌های درس ژئوتکنیک کمک می‌کند و بخش مربوط از منبع را کنار پاسخ نشان می‌دهد.</p>
+          ${manages() ? `<a class="button tai-side-link" href="#tai/sources">${icon('book')} منابع TAI</a>` : ''}
+          ${user.role === 'site_admin' ? `<a class="button tai-side-link" href="#tai/admin">${icon('grid')} مصرف و بازخوردها</a>` : ''}
+        </section>
+      </aside>
+    </div></div>`;
+}
+
+function taiHelp() {
+  return `<div class="workspace">${back('tai','گفت‌وگو با TAI')}
+    <section class="panel center-panel tai-help">
+      ${heading('راهنما و پشتیبانی TAI')}
+      <details><summary>اگر پرسش درسی‌ام رد شد چه کار کنم؟</summary>
+        <p>موضوع یا نام آزمایش را دقیق بنویس. پرسش را به فارسی یا انگلیسی، بدون نویسه‌های نامرتبط، دوباره بفرست.</p>
+      </details>
+      <details><summary>اگر پاسخ نادرست بود چه کار کنم؟</summary>
+        <p>شواهد پاسخ را باز کن و آن را با منبع درس مقایسه کن. با دکمهٔ «پاسخ مفید نبود» می‌توانی نظر خودت را ثبت کنی.</p>
+      </details>
+      <details><summary>تماس با پشتیبانی</summary>
+        <p>اگر مشکل حل نشد، در تلگرام به <a class="text-link" href="https://t.me/ANiksa" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@ANiksa</bdi></a> پیام بده. گذرواژه‌ات را در پیام ننویس.</p>
+      </details>
     </section></div>`;
+}
+
+function mountTai(data) {
+  const form = document.querySelector('#tai-form');
+  const log = document.querySelector('#tai-timeline');
+  const pending = document.querySelector('#tai-pending');
+  const scrollBottom = () => { log.scrollTop = log.scrollHeight; };
+  if (data.turns.length) scrollBottom();
+  log.addEventListener('click', async event => {
+    const example = event.target.closest('[data-example]');
+    if (example) {
+      form.elements.question.value = examples[Number(example.dataset.example)];
+      form.elements.question.focus();
+      return;
+    }
+    const button = event.target.closest('[data-vote]');
+    if (!button || button.disabled) return;
+    const siblings = [...button.closest('.tai-votes').querySelectorAll('button')];
+    const value = Number(button.dataset.vote);
+    for (const control of siblings) control.disabled = true;
+    try {
+      const result = await api('/tai/feedback/' + button.dataset.turn, {
+        vote: button.getAttribute('aria-pressed') === 'true' ? 0 : value
+      });
+      for (const control of siblings) control.setAttribute('aria-pressed', Number(control.dataset.vote) === result.vote);
+      banner(result.vote ? 'بازخوردت ثبت شد.' : 'بازخورد برداشته شد.');
+    } catch (error) {
+      banner(error.message);
+    } finally {
+      for (const control of siblings) control.disabled = false;
+    }
+  });
+  form.elements.question.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !form.querySelector('button').disabled) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  bindForm(form, async fields => {
+    const question = String(fields.get('question')).trim();
+    if (!question) throw new Error('اول پرسشت را بنویس.');
+    form.elements.question.readOnly = true;
+    pending.hidden = false;
+    scrollBottom();
+    try {
+      const turn = await api('/tai/ask', {question});
+      log.querySelector('#tai-intro')?.remove();
+      pending.insertAdjacentHTML('beforebegin', taiTurn(turn));
+      form.elements.question.value = '';
+      const quota = document.querySelector('#tai-quota');
+      if (quota && log.isConnected) quota.innerHTML = taiQuota(turn.usage);
+    } finally {
+      form.elements.question.readOnly = false;
+      pending.hidden = true;
+      if (form.isConnected) {
+        scrollBottom();
+        form.elements.question.focus({preventScroll:true});
+      }
+    }
+  });
+}
+
+function taiSources(items) {
+  return `<div class="workspace">${back('tai','گفت‌وگو با TAI')}
+    ${heading('منابع TAI','TAI برای پاسخ‌گویی از بخش‌های نمایه‌شدهٔ منابع فعال استفاده می‌کند.',
+      `<button class="button primary" data-action="tai-source">${icon('upload')} افزودن منبع</button>`)}
+    <section class="panel"><div class="list">${items.map(source => `<div class="row"><div><strong>${esc(source.title)}</strong>
+      <small><bdi>${esc(source.filename)}</bdi> · ${number.format(source.chunks)} بخش · ${date.format(source.created_at * 1000)}</small></div>
+      <div class="inline"><span class="badge ${source.active ? 'good' : ''}">${source.active ? 'فعال' : 'غیرفعال'}</span>
+      <button class="button" type="button" data-action="tai-source-status" data-id="${source.id}" data-active="${source.active ? '0' : '1'}">${source.active ? 'غیرفعال‌کردن' : 'فعال‌کردن'}</button></div></div>`).join('') || empty('هنوز منبعی نمایه نشده است.')}</div></section></div>`;
+}
+
+function taiSourceDialog() {
+  const form = openDialog('افزودن منبع به TAI', `<form class="form">
+    <label>عنوان منبع<input name="title" maxlength="130" required></label>
+    <label>فایل منبع<input name="file" type="file" required accept=".docx,.pdf,.txt"></label>
+    <p class="hint">فایل DOCX، PDF متنی یا TXT با کدگذاری UTF-8، حداکثر ۸ مگابایت. فقط فایل‌های تأییدشدهٔ درس را اضافه کنید.</p>
+    ${formEnd('بارگذاری و نمایه‌سازی')}`);
+  bindForm(form, async data => {
+    await api('/tai/sources', data);
+    dialog.close();
+    banner('منبع نمایه شد و در پاسخ‌های TAI قابل استفاده است.');
+    await render();
+  });
+}
+
+let taiAdminAccounts = [];
+
+function taiAdmin(data) {
+  return `<div class="workspace">${back('tai','گفت‌وگو با TAI')}
+    ${heading('مصرف و بازخوردهای TAI','هزینه‌ها بر اساس تعرفهٔ حداکثری سرویس پاسخ‌گویی برآورد می‌شوند. درخواست‌های با نتیجهٔ نامعلوم با مبلغ رزروشده ثبت می‌شوند.')}
+    <div class="tai-metrics">
+      <section class="panel"><span>مصرف کل / سقف سامانه</span><strong>${dollar(data.total.spent)} / ${dollar(data.total.cap)}</strong></section>
+      <section class="panel"><span>مصرف امروز به وقت تهران</span><strong>${dollar(data.total.today)}</strong></section>
+      <section class="panel"><span>توکن ورودی / خروجی</span><strong>${number.format(data.total.input_tokens)} / ${number.format(data.total.output_tokens)}</strong></section>
+      <section class="panel"><span>مفید / غیرمفید</span><strong>${number.format(data.total.likes)} / ${number.format(data.total.dislikes)}</strong></section>
+    </div>
+    <section class="panel"><h2>سهمیهٔ حساب‌ها</h2><div class="list">
+      ${data.accounts.map(account => `<div class="row"><div><strong>${esc(account.name)} · <bdi dir="ltr">${esc(account.username)}</bdi></strong>
+        <small>${roles[account.role]} · ${quotaPeriod(account)} · ${number.format(account.calls)} درخواست دارای مصرف</small></div>
+        <span>${dollar(account.spent)} از ${dollar(account.cap)}</span>
+        <button class="button" type="button" data-action="tai-limit" data-id="${account.id}">تغییر سقف</button></div>`).join('')}
+    </div></section>
+    <section class="panel"><h2>آخرین بازخوردها</h2><div class="list">
+      ${data.feedback.map(item => `<article class="tai-review">
+        <div class="inline"><span class="badge ${item.vote === 1 ? 'good' : ''}">${item.vote === 1 ? 'مفید' : 'غیرمفید'}</span>
+        <strong>${esc(item.name)} · <bdi dir="ltr">${esc(item.username)}</bdi></strong><small>${dateLabel(item.created_at)}</small></div>
+        <p dir="auto">${esc(item.question)}</p><details><summary>پاسخ TAI</summary><p dir="auto">${esc(item.answer)}</p></details>
+      </article>`).join('') || empty('هنوز بازخوردی ثبت نشده است.')}
+    </div></section></div>`;
+}
+
+function taiLimitDialog(account) {
+  const form = openDialog('تغییر سقف مصرف', `<form class="form">
+    <p>${esc(account.name)} · ${account.period === 'daily' ? 'سهمیهٔ روزانه' : 'سهمیهٔ کل دوره'}</p>
+    <label>سقف به دلار<input name="cap" dir="ltr" inputmode="decimal" type="number" step="0.001" min="0" max="100" value="${usdInput(account.cap)}" required></label>
+    <p class="hint">صفر یعنی حساب نمی‌تواند درخواست تازه‌ای به سرویس پاسخ‌گویی بفرستد.</p>
+    ${formEnd('ثبت سقف')}`);
+  bindForm(form, async data => {
+    await api('/tai/admin/' + account.id + '/limit', {cap: Math.round(Number(data.get('cap')) * 1e9)});
+    dialog.close();
+    banner('سقف مصرف ثبت شد.');
+    await render();
+  });
 }
 
 function mountCalendar(root, {selected = '', initial = selected || today(), events = [], onSelect = () => {}} = {}) {
@@ -477,7 +677,17 @@ async function render({navigation = false} = {}) {
       html = accountsView(accounts);
       after = () => { activeAccounts = accounts; };
     } else if (route === 'tai') {
-      html = taiView();
+      const data = await api('/tai');
+      html = taiView(data);
+      after = () => mountTai(data);
+    } else if (route === 'tai/help') {
+      html = taiHelp();
+    } else if (route === 'tai/sources' && manages()) {
+      html = taiSources(await api('/tai/sources'));
+    } else if (route === 'tai/admin' && user?.role === 'site_admin') {
+      const data = await api('/tai/admin');
+      html = taiAdmin(data);
+      after = () => { taiAdminAccounts = data.accounts; };
     } else {
       html = `<div class="workspace">${back('dashboard','پیشخوان')}${heading('صفحه پیدا نشد')}</div>`;
     }
@@ -521,6 +731,20 @@ document.addEventListener('click', async event => {
     resourceDialog();
   } else if (action === 'new-account') {
     accountDialog();
+  } else if (action === 'tai-source') {
+    taiSourceDialog();
+  } else if (action === 'tai-source-status') {
+    button.disabled = true;
+    try {
+      const active = button.dataset.active === '1';
+      await api('/tai/sources/' + button.dataset.id + '/status', {active});
+      banner(active ? 'منبع فعال شد.' : 'منبع غیرفعال شد.');
+      await render();
+    } catch (error) { banner(error.message); }
+    finally { button.disabled = false; }
+  } else if (action === 'tai-limit') {
+    const account = taiAdminAccounts.find(row => row.id === Number(button.dataset.id));
+    if (account) taiLimitDialog(account);
   } else if (action === 'reset-account') {
     const account = activeAccounts.find(row => row.id === Number(button.dataset.id));
     if (account) accountDialog(account);
