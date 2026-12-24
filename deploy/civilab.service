@@ -1,0 +1,28 @@
+[Unit]
+Description=CiviLab course portal
+After=network.target
+
+[Service]
+Type=simple
+User=civilab
+Group=civilab
+WorkingDirectory=/opt/civilab
+StateDirectory=civilab
+StateDirectoryMode=0700
+RuntimeDirectory=civilab
+RuntimeDirectoryMode=0755
+UMask=0077
+Environment=CIVILAB_DB=/var/lib/civilab/civilab.sqlite3
+Environment=CIVILAB_ORIGIN=https://civilab.ir
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/usr/bin/python3 /opt/civilab/app.py
+ExecStart=/usr/bin/gunicorn --bind 127.0.0.1:8127 --workers 2 --threads 2 --timeout 120 --forwarded-allow-ips 127.0.0.1 app:application
+Restart=on-failure
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/civilab
+
+[Install]
+WantedBy=multi-user.target

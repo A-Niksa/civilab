@@ -1,0 +1,533 @@
+const main = document.querySelector('#main');
+const header = document.querySelector('#site-header');
+const dialog = document.querySelector('#dialog');
+const toast = document.querySelector('#toast');
+const TZ = 'Asia/Tehran';
+const preview = location.protocol === 'http:' && location.hostname === '37.152.177.47';
+const loginHref = preview ? 'https://civilab.ir/#login' : '#login';
+const number = new Intl.NumberFormat('fa-IR', {useGrouping: false});
+const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone: TZ, day:'numeric', month:'long', year:'numeric'});
+const time = new Intl.DateTimeFormat('fa-IR', {timeZone: TZ, hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+const monthFormat = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone:'UTC', month:'long', year:'numeric'});
+const partsFormat = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', {timeZone:'UTC', day:'numeric', month:'numeric'});
+const civilFormat = new Intl.DateTimeFormat('en-CA-u-ca-gregory-nu-latn', {
+  timeZone: TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+});
+const tzDay = timestamp => civilFormat.formatToParts(timestamp).filter(p => ['year','month','day'].includes(p.type)).map(p => [p.type,p.value]);
+const isoDay = timestamp => {
+  const p = Object.fromEntries(tzDay(timestamp));
+  return `${p.year}-${p.month}-${p.day}`;
+};
+const toCivil = seconds => {
+  const p = Object.fromEntries(civilFormat.formatToParts(seconds * 1000).map(p => [p.type,p.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
+const dayLabel = civil => date.format(Date.parse(civil + 'T12:00:00Z'));
+const dateLabel = seconds => date.format(seconds * 1000) + '، ساعت ' + time.format(seconds * 1000);
+const today = () => isoDay(Date.now());
+const roles = {student:'دانشجو', professor:'استاد', ta:'دستیار آموزشی', site_admin:'مدیر سامانه'};
+const models = [
+  {file:'shear', name:'آزمایش برش مستقیم', detail:'مقاومت برشی خاک در امتداد یک صفحه'},
+  {file:'triaxial', name:'آزمایش سه‌محوری', detail:'رفتار خاک تحت فشار همه‌جانبه'},
+  {file:'consolidation', name:'آزمایش تحکیم', detail:'نشست خاک در طول زمان'}
+];
+let modelIndex = 0;
+let user = null;
+let renderId = 0;
+let toastTimer;
+let savedTheme;
+try { savedTheme = localStorage.getItem('civilab-theme'); } catch {}
+if (savedTheme === 'light') document.documentElement.dataset.theme = 'light';
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+const logo = `<img class="dark" src="/static/brand-dark.svg" alt="سیوی‌لب" width="149" height="32">
+  <img class="light" src="/static/brand-light.svg" alt="سیوی‌لب" width="149" height="32">`;
+const signedIn = () => user && !user.must_change;
+const manages = () => user && ['site_admin','professor'].includes(user.role);
+const reviews = () => user && user.role !== 'student';
+
+async function api(url, data) {
+  const opts = {headers: {'X-CiviLab':'1'}};
+  if (data !== undefined) {
+    opts.method = 'POST';
+    opts.body = data;
+    if (!(data instanceof FormData)) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(data);
+    }
+  }
+  let response;
+  try { response = await fetch('/api' + url, opts); }
+  catch { throw new Error('ارتباط با سامانه برقرار نشد. دوباره امتحان کنید.'); }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 && user) {
+      user = null;
+      go('login');
+    }
+    throw new Error(result.error || 'انجام درخواست ممکن نشد. دوباره امتحان کنید.');
+  }
+  return result;
+}
+
+function banner(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 4200);
+}
+
+function headerView(route) {
+  const theme = document.documentElement.dataset.theme;
+  const themeButton = `<button class="icon-button" data-action="theme" aria-label="${theme === 'light' ? 'نمای تیره' : 'نمای روشن'}">${icon(theme === 'light' ? 'moon' : 'sun')}</button>`;
+  const items = signedIn()
+    ? [['dashboard','پیشخوان'],['homework','تمرین‌ها'],['resources','منابع'], ...(manages() ? [['accounts','حساب‌های کاربری']] : [])]
+    : [['','خانه'],['modules','بخش‌های سامانه'],['about','دربارهٔ سیوی‌لب']];
+  header.innerHTML = `<div class="shell header-inner">
+    <a class="brand" href="#${signedIn() ? 'dashboard' : ''}">${logo}</a>
+    <nav class="nav" aria-label="ناوبری اصلی">${items.map(([id,label]) => `<a href="#${id}" ${route === id ? 'class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
+    <div class="header-actions">${themeButton}${user
+      ? `${signedIn() ? `<a class="icon-button" href="#password" aria-label="تغییر گذرواژه" title="تغییر گذرواژه">${icon('user')}</a>` : ''}
+        <button class="button" data-action="logout">${icon('logout')} خروج</button>`
+      : `<a class="button" href="${loginHref}">${icon('lock')} ورود به سیوی‌لب</a>`}</div>
+  </div>`;
+}
+
+function model(controls = true) {
+  const selected = models[modelIndex];
+  return `<figure class="model" data-model>
+    <div class="model-top"><span class="inline"><i class="dot"></i> نمای سه‌بعدی</span><span>ژئوتکنیک</span></div>
+    <div class="model-window"><img class="model-img" src="/static/${selected.file}.webp" alt="مدل سه‌بعدی ${selected.name}" width="800" height="700"></div>
+    <svg class="axis" viewBox="0 0 46 47" aria-hidden="true"><path d="M22 30V9m0 21L6 40m16-10 18 7"/><text x="20" y="7">Z</text><text x="1" y="45">X</text><text x="40" y="43">Y</text></svg>
+    <figcaption><div aria-live="polite"><strong>${selected.name}</strong><small>${selected.detail}</small></div>
+      ${controls ? `<div class="model-controls"><button class="icon-button" type="button" data-action="model-prev" aria-label="مدل قبلی">${icon('next')}</button>
+      <button class="icon-button" type="button" data-action="model-next" aria-label="مدل بعدی">${icon('prev')}</button></div>` : ''}
+    </figcaption>
+  </figure>`;
+}
+
+const modules = [
+  {id:'homework', icon:'homework', title:'تمرین‌ها', description:'مهلت‌ها و ارسال پاسخ تمرین‌ها'},
+  {id:'labs', icon:'lab', title:'آزمایشگاه تعاملی', description:'کار با مدل‌های آزمایشگاهی', disabled:true},
+  {id:'resources', icon:'book', title:'منابع و جزوه‌ها', description:'یادداشت‌ها و فایل‌های آموزشی'},
+  {id:'tai', icon:'tai', title:'تای · TAI', description:'دستیار هوش مصنوعی سیوی‌لب'}
+];
+
+function tiles(workspace) {
+  return `<div class="tiles ${workspace ? 'dashboard-tiles' : ''}">${modules.map(item => {
+    const tag = item.disabled ? 'article' : 'a';
+    return `<${tag} class="tile ${item.disabled ? 'disabled' : ''}" ${item.disabled ? '' : `href="${workspace ? '#' + item.id : loginHref}"`}>
+      <span class="tile-icon">${icon(item.icon)}</span>
+      ${item.disabled ? '<span class="badge">به‌زودی</span>' : `<span class="end-icon">${icon('up')}</span>`}
+      <h3>${item.title}</h3><p>${item.description}</p>
+    </${tag}>`;
+  }).join('')}</div>`;
+}
+
+function landing() {
+  return `<section class="hero">
+    <div class="hero-copy">
+      <div class="kicker"><i class="diamond"></i> آزمایشگاه مجازی مهندسی عمران</div>
+      <h1>ژئوتکنیک را<span>ملموس‌تر یاد بگیر.</span></h1>
+      <p>تمرین‌ها، جزوه‌ها و مدل‌های آزمایشگاهی ژئوتکنیک، همه در سیوی‌لب.</p>
+      <div class="actions"><a class="button primary" href="${loginHref}">ورود به سیوی‌لب ${icon('arrow')}</a><a class="button" href="#modules">بخش‌های سامانه ${icon('down')}</a></div>
+      <div class="access">${icon('lock')} دسترسی دانشجویی فعلاً ویژهٔ دانشجویان دانشگاه صنعتی شریف است.</div>
+    </div>
+    ${model()}
+  </section>
+  <section class="section" id="modules">
+    <div class="section-title"><h2>در سیوی‌لب چه خبر است؟</h2><a class="text-link" href="${loginHref}">ورود به پیشخوان ${icon('arrow')}</a></div>
+    ${tiles(false)}
+  </section>`;
+}
+
+function loginView() {
+  return `<div class="login-layout">
+    <section class="panel login-panel">
+      <a class="text-link breadcrumb" href="#">${icon('next')} صفحهٔ اصلی</a>
+      <h1>ورود به سیوی‌لب</h1>
+      <p class="muted">دسترسی دانشجویی فعلاً ویژهٔ دانشجویان دانشگاه صنعتی شریف است.</p>
+      <form class="form" id="login-form">
+        <label>دانشگاه<select name="university" required><option value="sharif">دانشگاه صنعتی شریف</option></select></label>
+        <label>شمارهٔ دانشجویی یا نام کاربری<input name="username" maxlength="64" required autocomplete="username" dir="ltr"></label>
+        <label>گذرواژه<input name="password" maxlength="128" type="password" required autocomplete="current-password" dir="ltr"></label>
+        <p class="error" role="alert"></p>
+        <button class="button primary" type="submit">ورود ${icon('arrow')}</button>
+      </form>
+    </section>
+    ${model(false)}
+  </div>`;
+}
+
+function passwordView() {
+  return `<div class="workspace"><section class="panel center-panel">
+    ${user.must_change ? '' : back('dashboard','پیشخوان')}
+    <div class="page-top"><div><h1>تغییر گذرواژه</h1><p>${user.must_change ? 'برای نخستین ورود، گذرواژهٔ موقتتان را عوض کنید.' : 'گذرواژهٔ تازه را با دست‌کم ۱۲ نویسه انتخاب کنید.'}</p></div></div>
+    <form class="form" id="password-form">
+      <label>گذرواژهٔ فعلی<input type="password" name="current" required maxlength="128" autocomplete="current-password" dir="ltr"></label>
+      <label>گذرواژهٔ تازه<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="new-password" dir="ltr"></label>
+      <label>تکرار گذرواژهٔ تازه<input type="password" name="confirm" required minlength="12" maxlength="128" autocomplete="new-password" dir="ltr"></label>
+      <p class="error" role="alert"></p><div class="actions"><button type="submit" class="button primary">ذخیرهٔ گذرواژه</button></div>
+    </form>
+  </section></div>`;
+}
+
+function dashboard() {
+  const dateText = date.format(Date.now());
+  return `<div class="workspace">
+    <section class="workspace-hero">
+      <div class="workspace-copy">
+        <div class="kicker"><i class="diamond"></i> پیشخوان ${roles[user.role]} <span aria-hidden="true">·</span> ${dateText}</div>
+        <h1>سلام، ${esc(user.name)}</h1>
+        <p>تمرین‌ها، منابع و ابزارهای سیوی‌لب در این پیشخوان در دسترس‌اند.</p>
+        ${manages() ? `<a class="text-link" href="#accounts">مدیریت حساب‌ها ${icon('arrow')}</a>` : ''}
+      </div>
+      <div class="card-art"><img src="/static/shear.webp" alt="" width="600" height="600"></div>
+    </section>
+    ${tiles(true)}
+  </div>`;
+}
+
+const back = (href,label) => `<a class="text-link breadcrumb" href="#${href}">${icon('next')} ${label}</a>`;
+const download = (url,label) => `<a class="button" href="/api${url}" download>${icon('download')} ${label}</a>`;
+const status = item => item.submitted_at ? '<span class="badge good">ارسال شده</span>'
+  : item.deadline * 1000 > Date.now() ? '<span class="badge">مهلت دارد</span>' : '<span class="badge">مهلت تمام شده</span>';
+const empty = label => `<p class="empty">${label}</p>`;
+const heading = (title, description = '', action = '') => `<div class="page-top"><div><h1>${title}</h1>${description ? `<p>${description}</p>` : ''}</div>${action}</div>`;
+
+function homeworkView(items) {
+  return `<div class="workspace">${back('dashboard','پیشخوان')}
+    ${heading('تمرین‌ها','صورت تمرین‌ها، مهلت تحویل و پاسخ‌های ارسالی.',
+      manages() ? `<button class="button primary" data-action="new-homework">${icon('plus')} تمرین تازه</button>` : '')}
+    <div class="split">
+      <section class="panel"><h2>فهرست تمرین‌ها</h2><div class="list">
+        ${items.map(item => `<a class="row" href="#homework/${item.id}"><div><strong>${esc(item.title)}</strong><small>${dateLabel(item.deadline)}</small></div>${status(item)}</a>`).join('') || empty('هنوز تمرینی ثبت نشده است.')}
+      </div></section>
+      <section class="panel"><h2 class="inline">${icon('calendar')} تقویم تحویل تمرین‌ها</h2><div id="homework-calendar"></div><div class="calendar-events" id="calendar-events"></div></section>
+    </div></div>`;
+}
+
+function detailView(item) {
+  const submission = item.submissions[0];
+  const open = item.deadline * 1000 > Date.now();
+  return `<div class="workspace">${back('homework','تمرین‌ها')}
+    ${heading(esc(item.title), 'مهلت تحویل: ' + dateLabel(item.deadline) + ' به وقت تهران',
+      manages() ? '<button class="button" data-action="edit-homework">ویرایش تمرین</button>' : '')}
+    <section class="panel"><h2>صورت تمرین</h2><p class="readable">${esc(item.description)}</p>
+      ${item.file_id ? download('/homework/' + item.id + '/file','دریافت فایل صورت تمرین') : ''}
+    </section>
+    <section class="panel">
+      ${reviews() ? `<div class="section-title"><h2>پاسخ‌های دانشجویان · ${number.format(item.submissions.length)}</h2>
+      ${item.submissions.length ? download('/homework/' + item.id + '/zip', 'دریافت همه (ZIP)') : ''}</div>
+        <div class="list">${item.submissions.map(s => `<div class="row"><div><strong>${esc(s.name)} · <bdi dir="ltr">${esc(s.username)}</bdi></strong><small><bdi>${esc(s.file_name)}</bdi> · ${dateLabel(s.submitted_at)}</small></div>
+          ${download('/homework/' + item.id + '/submission/' + s.student_id, 'دریافت')}</div>`).join('') || empty('هنوز پاسخی برای این تمرین دریافت نشده است.')}</div>`
+      : `<h2>پاسخ شما</h2>
+        ${submission ? `<div class="row"><div><strong><bdi>${esc(submission.file_name)}</bdi></strong><small>ارسال‌شده در ${dateLabel(submission.submitted_at)}</small></div>${download('/homework/' + item.id + '/submission/' + submission.student_id, 'دریافت')}</div>` : ''}
+        ${open ? `<form class="form" id="submit-form"><label>${submission ? 'فایل جایگزین' : 'فایل پاسخ'}<input type="file" name="file" required></label>
+          <p class="hint">یک فایل، حداکثر ۲۰ مگابایت. تا پایان مهلت می‌توانید فایل را جایگزین کنید.</p>
+          <p class="error" role="alert"></p><div class="actions"><button class="button primary" type="submit">${icon('upload')} ${submission ? 'جایگزینی فایل' : 'ارسال پاسخ'}</button></div></form>`
+        : empty('مهلت ارسال پاسخ این تمرین تمام شده است.')}`}</section></div>`;
+}
+
+function resourcesView(items) {
+  return `<div class="workspace">${back('dashboard','پیشخوان')}
+    ${heading('منابع و جزوه‌ها','یادداشت‌ها و فایل‌های آموزشی درس.',
+      manages() ? `<button class="button primary" data-action="new-resource">${icon('upload')} بارگذاری منبع</button>` : '')}
+    <section class="panel"><div class="list">${items.map(item => `<article class="row">
+      <div><strong>${esc(item.title)}</strong>
+      ${item.description ? `<p class="muted">${esc(item.description)}</p>` : ''}
+      <small><bdi>${esc(item.file_name)}</bdi> · ${date.format(item.created_at * 1000)}</small></div>
+      ${download('/resources/' + item.id + '/file', 'دریافت PDF')}
+    </article>`).join('') || empty('هنوز منبعی بارگذاری نشده است.')}</div></section></div>`;
+}
+
+function accountsView(items) {
+  return `<div class="workspace">${back('dashboard','پیشخوان')}
+    ${heading('حساب‌های کاربری', user.role === 'site_admin' ? 'ثبت دانشجو و دستیار آموزشی و بازنشانی گذرواژه.' : 'ثبت دانشجویان شریف و بازنشانی گذرواژهٔ آن‌ها.',
+      `<button class="button primary" data-action="new-account">${icon('plus')} ساخت حساب</button>`)}
+    <section class="panel"><div class="list">${items.map(item => `<div class="row"><div><strong>${esc(item.name)}</strong>
+      <small>${roles[item.role]} · <bdi dir="ltr">${esc(item.username)}</bdi></small></div>
+      <button class="button" data-action="reset-account" data-id="${item.id}">بازنشانی گذرواژه</button></div>`).join('') || empty('هنوز حسابی در این فهرست ثبت نشده است.')}</div></section></div>`;
+}
+
+function taiView() {
+  return `<div class="workspace">${back('dashboard','پیشخوان')}
+    <section class="panel tai-panel">
+      <span class="tile-icon">${icon('tai')}</span><span class="badge">به‌زودی</span>
+      <h1>تای · <bdi lang="en">TAI</bdi></h1><p>دستیار هوش مصنوعی سیوی‌لب</p>
+      <p>گفت‌وگو با تای پس از راه‌اندازی دستیار فعال می‌شود.</p>
+    </section></div>`;
+}
+
+function mountCalendar(root, {selected = '', initial = selected || today(), events = [], onSelect = () => {}} = {}) {
+  const dayMs = 86400000;
+  const parsed = key => Date.parse(key + 'T12:00:00Z');
+  const keyOf = value => new Date(value).toISOString().slice(0, 10);
+  const dayNumber = value => Number(partsFormat.formatToParts(value).find(p => p.type === 'day').value);
+  const firstDay = value => value - (dayNumber(value) - 1) * dayMs;
+  let month = firstDay(parsed(initial));
+  const eventsByDay = new Map();
+  for (const item of events) {
+    const key = isoDay(item.deadline * 1000);
+    if (!eventsByDay.has(key)) eventsByDay.set(key, []);
+    eventsByDay.get(key).push(item);
+  }
+
+  function draw(focus) {
+    const names = ['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+    const offset = (new Date(month).getUTCDay() + 1) % 7;
+    const days = (firstDay(month + 32 * dayMs) - month) / dayMs;
+    const labels = names.map(name => `<span class="weekday" title="${name}">${name[0]}</span>`).join('');
+    const dates = Array.from({length: days}, (_, i) => {
+      const key = keyOf(month + i * dayMs);
+      const hasWork = eventsByDay.has(key);
+      const isToday = key === today();
+      return `<button type="button" class="day ${isToday ? 'today' : ''} ${selected === key ? 'selected' : ''} ${hasWork ? 'has-work' : ''}" data-day="${key}"
+          aria-pressed="${selected === key}" ${isToday ? 'aria-current="date"' : ''} aria-label="${dayLabel(key)}${hasWork ? '، دارای مهلت تحویل تمرین' : ''}">${number.format(i + 1)}</button>`;
+    }).join('');
+    root.innerHTML = `<div class="calendar-nav">
+      <button type="button" class="icon-button" data-month="previous" aria-label="ماه قبل">${icon('next')}</button>
+      <strong aria-live="polite">${monthFormat.format(month)}</strong>
+      <button type="button" class="icon-button" data-month="next" aria-label="ماه بعد">${icon('prev')}</button>
+    </div><div class="calendar-grid">${labels}${'<span aria-hidden="true"></span>'.repeat(offset)}${dates}</div>`;
+    if (focus) root.querySelector(focus)?.focus();
+  }
+
+  root.addEventListener('click', event => {
+    const monthButton = event.target.closest('[data-month]');
+    const dayButton = event.target.closest('[data-day]');
+    if (monthButton) {
+      const previous = monthButton.dataset.month === 'previous';
+      month = firstDay(month + (previous ? -1 : 32) * dayMs);
+      draw(`[data-month="${monthButton.dataset.month}"]`);
+    } else if (dayButton) {
+      selected = dayButton.dataset.day;
+      draw(`[data-day="${selected}"]`);
+      onSelect(selected, eventsByDay.get(selected) || []);
+    }
+  });
+  draw();
+  if (selected) onSelect(selected, eventsByDay.get(selected) || []);
+}
+
+function displayEvents(key, items) {
+  document.querySelector('#calendar-events').innerHTML = `<h3>${dayLabel(key)}</h3>
+    ${items.map(item => `<a href="#homework/${item.id}">${esc(item.title)} · ${time.format(item.deadline * 1000)}</a>`).join('') ||
+      '<p class="muted">تمرینی برای تحویل در این روز ثبت نشده است.</p>'}`;
+}
+
+function bindForm(form, fn) {
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button[type=submit]');
+    const error = form.querySelector('.error');
+    const data = new FormData(form);
+    error.textContent = '';
+    button.disabled = true;
+    try { await fn(data); }
+    catch (e) { error.textContent = e.message; }
+    finally { button.disabled = false; }
+  });
+}
+
+function openDialog(title, body) {
+  dialog.setAttribute('aria-labelledby', 'dialog-title');
+  dialog.innerHTML = `<div class="dialog-top"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-action="close-dialog" type="button" aria-label="بستن">${icon('close')}</button></div>${body}`;
+  if (!dialog.open) dialog.showModal();
+  return dialog.querySelector('form');
+}
+
+const fileField = (label, required = true) =>
+  `<label>${label}<input type="file" name="file" accept=".pdf,application/pdf" ${required ? 'required' : ''}></label>`;
+const formEnd = label => `<p class="error" role="alert"></p><div class="actions"><button class="button primary" type="submit">${label}</button></div></form>`;
+
+function homeworkDialog(item = null) {
+  const local = item ? toCivil(item.deadline) : '';
+  const form = openDialog(item ? 'ویرایش تمرین' : 'تمرین تازه', `<form class="form">
+    <label>عنوان<input name="title" maxlength="120" value="${esc(item?.title)}" required></label>
+    <label>صورت تمرین<textarea name="description" rows="3" maxlength="3000" required>${esc(item?.description)}</textarea></label>
+    <div class="date-controls"><div class="deadline-label"><strong>مهلت تحویل</strong><span id="selected-date" class="muted">تاریخ را انتخاب کنید</span></div>
+    <label>ساعت تهران<input type="time" name="time" value="${local ? local.slice(11) : '23:59'}" required></label></div>
+    <input type="hidden" name="day" value="${local.slice(0,10)}"><div id="deadline-picker" class="date-picker"></div>
+    ${fileField(item?.file_name ? 'جایگزینی فایل پیوست (اختیاری)' : 'فایل پیوست PDF (اختیاری)', false)}
+    <p class="hint">حداکثر حجم فایل ۲۰ مگابایت است.</p>${formEnd('ذخیرهٔ تمرین')}`);
+  mountCalendar(form.querySelector('#deadline-picker'), {
+    selected: local.slice(0,10),
+    onSelect(day) {
+      form.elements.day.value = day;
+      form.querySelector('#selected-date').textContent = dayLabel(day);
+    }
+  });
+  bindForm(form, async data => {
+    if (!data.get('day')) throw new Error('تاریخ مهلت را در تقویم انتخاب کنید.');
+    data.set('deadline', data.get('day') + 'T' + data.get('time'));
+    const result = await api('/homework' + (item ? '/' + item.id : ''), data);
+    dialog.close();
+    banner('تمرین ذخیره شد.');
+    go('homework/' + result.id);
+  });
+}
+
+function resourceDialog() {
+  const form = openDialog('بارگذاری منبع', `<form class="form">
+    <label>عنوان<input name="title" maxlength="120" required></label>
+    <label>توضیحات (اختیاری)<textarea name="description" maxlength="1500" rows="3"></textarea></label>
+    ${fileField('فایل PDF')}<p class="hint">حداکثر حجم فایل ۲۰ مگابایت است.</p>${formEnd('بارگذاری فایل')}`);
+  bindForm(form, async data => {
+    await api('/resources', data);
+    dialog.close();
+    banner('منبع بارگذاری شد.');
+    await render();
+  });
+}
+
+function accountDialog(item = null) {
+  const passwordInput = `<label>گذرواژهٔ موقت<input name="password" type="text" autocomplete="off" dir="ltr" minlength="12" maxlength="128" required></label>
+    <p class="hint">حداقل ۱۲ نویسه. کاربر هنگام نخستین ورود باید گذرواژه‌اش را عوض کند.</p>`;
+  const form = openDialog(item ? 'بازنشانی گذرواژه' : 'ساخت حساب', `<form class="form">
+    ${item ? `<p class="muted">${esc(item.name)} · <bdi dir="ltr">${esc(item.username)}</bdi></p>` : `
+      ${user.role === 'site_admin' ? '<label>نقش<select name="role"><option value="student">دانشجو</option><option value="ta">دستیار آموزشی</option></select></label>' : ''}
+      <label>نام و نام خانوادگی<input name="name" maxlength="100" required></label>
+      <label><span id="username-label">شمارهٔ دانشجویی</span><input name="username" inputmode="numeric" maxlength="40" dir="ltr" required></label>`}
+    ${passwordInput}${formEnd(item ? 'ثبت گذرواژهٔ موقت' : 'ساخت حساب')}`);
+  form.elements.role?.addEventListener('change', () => {
+    const student = form.elements.role.value === 'student';
+    form.querySelector('#username-label').textContent = student ? 'شمارهٔ دانشجویی' : 'نام کاربری';
+    form.elements.username.inputMode = student ? 'numeric' : 'text';
+  });
+  bindForm(form, async data => {
+    await api(item ? '/accounts/' + item.id + '/reset' : '/accounts', Object.fromEntries(data));
+    dialog.close();
+    banner(item ? 'گذرواژهٔ موقت ثبت شد.' : 'حساب کاربری ساخته شد.');
+    await render();
+  });
+}
+
+let activeHomework = null;
+let activeAccounts = [];
+const path = () => location.hash.slice(1);
+function go(route) {
+  if (path() !== route) location.hash = route;
+  else void render();
+}
+
+async function render({navigation = false} = {}) {
+  const version = ++renderId;
+  let route = path();
+  if (dialog.open) dialog.close();
+  if (user?.must_change && route !== 'password') { go('password'); return; }
+  if (signedIn() && ['', 'login'].includes(route)) { go('dashboard'); return; }
+  if (preview && !['','modules','about','main'].includes(route)) { location.replace(loginHref); return; }
+  if (!user && !['','login','modules','about','main'].includes(route)) { go('login'); return; }
+  headerView(route);
+  activeHomework = null;
+  activeAccounts = [];
+  if (navigation && !['modules','main','about'].includes(route)) window.scrollTo(0, 0);
+  try {
+    let html;
+    let after;
+    if (['', 'modules', 'about', 'main'].includes(route) && !user) {
+      html = landing();
+      after = () => {
+        if (route === 'modules') document.querySelector('#modules').scrollIntoView();
+        if (route === 'about') document.querySelector('.site-footer').scrollIntoView();
+      };
+    } else if (route === 'login') {
+      html = loginView();
+      after = () => bindForm(document.querySelector('#login-form'), async data => {
+        const result = await api('/login', Object.fromEntries(data));
+        user = result.user;
+        go(user.must_change ? 'password' : 'dashboard');
+      });
+    } else if (route === 'password') {
+      html = passwordView();
+      after = () => bindForm(document.querySelector('#password-form'), async data => {
+        if (data.get('password') !== data.get('confirm')) throw new Error('تکرار گذرواژه با گذرواژهٔ تازه یکسان نیست.');
+        await api('/password', Object.fromEntries(data));
+        user.must_change = false;
+        banner('گذرواژه تغییر کرد.');
+        go('dashboard');
+      });
+    } else if (route === 'dashboard' || route === 'main') {
+      html = dashboard();
+    } else if (route === 'homework') {
+      const rows = await api('/homework');
+      html = homeworkView(rows);
+      after = () => mountCalendar(document.querySelector('#homework-calendar'), {selected: today(), events: rows, onSelect: displayEvents});
+    } else if (/^homework\/\d+$/.test(route)) {
+      const item = await api('/' + route);
+      html = detailView(item);
+      after = () => {
+        activeHomework = item;
+        const form = document.querySelector('#submit-form');
+        if (form) bindForm(form, async data => {
+          await api('/homework/' + item.id + '/submit', data);
+          banner('پاسخ شما ثبت شد.');
+          await render();
+        });
+      };
+    } else if (route === 'resources') {
+      html = resourcesView(await api('/resources'));
+    } else if (route === 'accounts' && manages()) {
+      const accounts = await api('/accounts');
+      html = accountsView(accounts);
+      after = () => { activeAccounts = accounts; };
+    } else if (route === 'tai') {
+      html = taiView();
+    } else {
+      html = `<div class="workspace">${back('dashboard','پیشخوان')}${heading('صفحه پیدا نشد')}</div>`;
+    }
+    if (version !== renderId) return;
+    main.innerHTML = html;
+    after?.();
+    if (navigation && !['modules','about'].includes(route)) main.focus({preventScroll:true});
+  } catch (error) {
+    if (version === renderId) main.innerHTML = `<div class="workspace">${back(user ? 'dashboard' : '', user ? 'پیشخوان' : 'صفحهٔ اصلی')}<p role="alert">${esc(error.message)}</p></div>`;
+  }
+}
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const action = button.dataset.action;
+  if (action === 'theme') {
+    const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('civilab-theme', theme); } catch {}
+    button.innerHTML = icon(theme === 'light' ? 'moon' : 'sun');
+    button.setAttribute('aria-label', theme === 'light' ? 'نمای تیره' : 'نمای روشن');
+  } else if (action.startsWith('model-')) {
+    modelIndex = (modelIndex + (action === 'model-next' ? 1 : -1) + models.length) % models.length;
+    const visual = button.closest('[data-model]');
+    const current = models[modelIndex];
+    visual.querySelector('img').src = '/static/' + current.file + '.webp';
+    visual.querySelector('img').alt = 'مدل سه‌بعدی ' + current.name;
+    visual.querySelector('figcaption strong').textContent = current.name;
+    visual.querySelector('figcaption small').textContent = current.detail;
+  } else if (action === 'logout') {
+    try { await api('/logout', {}); user = null; go(''); }
+    catch (error) { banner(error.message); }
+  } else if (action === 'close-dialog') {
+    dialog.close();
+  } else if (action === 'new-homework') {
+    homeworkDialog();
+  } else if (action === 'edit-homework' && activeHomework) {
+    homeworkDialog(activeHomework);
+  } else if (action === 'new-resource') {
+    resourceDialog();
+  } else if (action === 'new-account') {
+    accountDialog();
+  } else if (action === 'reset-account') {
+    const account = activeAccounts.find(row => row.id === Number(button.dataset.id));
+    if (account) accountDialog(account);
+  }
+});
+
+window.addEventListener('hashchange', () => render({navigation:true}));
+try { if (!preview) user = (await api('/me')).user; }
+catch {}
+await render();
