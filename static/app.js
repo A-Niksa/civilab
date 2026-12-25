@@ -358,7 +358,7 @@ function taiQuota(quota) {
     ${quota.reserved ? `<small>در انتظار محاسبه: ${dollar(quota.reserved)}</small>` : ''}`;
 }
 
-const engineeringRun = /([\p{Script=Latin}\p{Script=Greek}\p{N}]+(?:(?:[ \t]+|[ \t]*[./=+−×^·-][ \t]*)[\p{Script=Latin}\p{Script=Greek}\p{N}]+)*[°%]?)/u;
+const engineeringRun = /([\p{Script=Latin}\p{Script=Greek}\p{N}][\p{Script=Latin}\p{Script=Greek}\p{N}\p{M}]*(?:(?:[’']|[ \t]+|[ \t]*[.,:/=+−×^·–—-][ \t]*)[\p{Script=Latin}\p{Script=Greek}\p{N}][\p{Script=Latin}\p{Script=Greek}\p{N}\p{M}]*)*[°%]?)/u;
 const displayTex = /(\\\[[\s\S]{1,650}?\\\]|\$\$[\s\S]{1,650}?\$\$)/u;
 const inlineTex = /(\\\([^\n]{1,400}?\\\)|(?<!\$)\$(?!\$)[^$\n]{1,400}\$(?!\$))/u;
 let mathLibrary;
