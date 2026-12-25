@@ -28,19 +28,21 @@ FOLLOWUP = re.compile(
     r'^(?:لطفا[ً]?\s+|حالا\s+)?(?:(?:بهم|به من|برام|برای من)\s+)?'
     r'(?:(?:ازش|از این|برای همین)\s+)?(?:یه\s+|یک\s+)?(?:نمونه\s+)?(?:کد|اسکریپت|برنامه)'
     r'(?:\s+(?:ازش|از این|برای همین))?(?:\s+(?:با|به)\s+(?:پایتون|متلب|اکسل))?'
-    r'\s+(?:بده|بنویس|بزن|بدین)(?:\s+(?:ازش|از این|برای همین))?[.!؟?\s]*$'
+    r'\s+(?:بده|بنویس|بزن|بدین)(?:\s+(?:ازش|از این|برای همین))?(?:[،.!؟?\s]+بابا)?[.!؟?\s]*$'
 )
 CIVIL_OPERATION = re.compile(
     r'\b(?:beams?|bridges?|bending|deflection|truss(?:es)?|girder|rebar|concrete|shear force|structural|stiffness|influence line|'
     r'stress(?:\s+(?:vs\.?|versus)\s+|\s+and\s+(?:(?:its|the)\s+)?(?:corresponding\s+)?|\s*[-–—/]\s*|\s+)strain|ultimate tensile strength|'
     r'seismic|reinforcement|buckling|foundation|footing|soil|geotech\w*|settlement|hydrometer|sieve|'
     r'pavement|traffic flow|transportation|headway|aadt|runoff|stormwater|hydraulic|hydrology|pipe flow|groundwater|infiltration|evapotranspiration|drainage|reservoir|'
+    r'navier(?:\s*[-–—/]\s*|\s+)stokes|(?:couette|poiseuille|plane channel) flow|'
     r'darcy(?:\s*[-–—/]\s*|\s+)brinkman|darcy(?:’s|\x27s)? law|porous (?:media|medium) flow|flow through porous (?:media|medium)|'
     r'manning|open channel|culvert|weir|earthwork|cut and fill|surveying|leveling|tacheometry|'
     r'cross.slope|asphalt|consolidation|permeability|retaining wall|water treatment|wastewater)\b|'
     r'\bتیر(?:ها|چه)?\b|خمش|خیز|لنگر|خرپا|سازه|بتن|آرماتور|کمانش|لرزه|پی\s*سازی|خاک|ژئوتکنیک|'
     r'تنش(?:\s+(?:در\s+برابر|بر\s+حسب|و)\s+|\s*[-–—/]\s*|\s+)کرنش|'
     r'هیدرومتر|الک|فونداسیون|شالوده|نشست|تراکم|تحکیم|باربری|مقاومت\s*برشی|ترافیک|هیدرولیک|هیدرولوژی|'
+    r'(?:ناویر|نویر|نویه)(?:\s*[-–—/]\s*|\s+)استوکس|جریان\s+(?:کوئت|کویت|پوازی|پوازوی|پوآزوی|پوازیل)|'
     r'دارسی(?:\s*[-–—/]\s*|\s+)برینک\s*م[اَ]?ن|قانون\s+دارسی|جریان\s+در\s+محیط\s+متخلخل|'
     r'زهکشی|رواناب|مانینگ|کانال\s*باز|افت\s*هد|جریان\s*لوله|راه\s*سازی|روسازی|آسفالت|'
     r'نقشه\s*برداری|ترازیابی|خاکبرداری|خاکریزی|دیوار\s*حائل|فاضلاب|تصفیه\s*آب',
