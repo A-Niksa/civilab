@@ -164,6 +164,13 @@ def context(db, owner, chat_id):
     return list(reversed(rows))
 
 
+def recent_questions(db, owner, chat_id):
+    return db.execute(
+        'SELECT left(question,550) AS question,left(answer,950) AS answer,status FROM tai_turns '
+        "WHERE chat_id=%s AND user_id=%s AND status<>'pending' ORDER BY id DESC LIMIT 4", (chat_id, owner)
+    ).fetchall()
+
+
 def record_turn(db, owner, chat_id, question, now, accepted):
     title = auto_title(question) if accepted else NEW_TITLE
     return db.execute(

@@ -17,8 +17,14 @@ REQUEST = re.compile(
     r'(?:با|به)\s*(?:پایتون|متلب|اکسل)|(?:کد|اسکریپت|برنامه)\s*(?:اش|ش)\s*را'
 )
 FOLLOWUP = re.compile(
-    r'^(?:now\s+|can you\s+|please\s+)?(?:give me|gimme|write|show me)\b.{0,70}\b(?:for (?:it|that)|for this calculation)\b|'
-    r'^(?:حالا\s+)?(?:همین|این محاسبه|کدش|اسکریپتش|برنامه اش)\b'
+    r'^(?:(?:now|then|please|can you|could you)\s+)*(?:(?:give me|gimme|write|show me|provide|generate)\s+)?'
+    r'(?:(?:me|the|a|an)\s+)*(?:(?:python|matlab|octave|javascript|julia|excel|r)\s+)?'
+    r'(?:code(?: example| snippet)?|example code|script|function|program)'
+    r'(?:\s+(?:for|to do)\s+(?:it|that|this)(?: calculation| example| one)?)?'
+    r'(?:\s+in\s+(?:python|matlab|octave|javascript|julia|excel|r))?[.!?\s]*$|'
+    r'^(?:now\s+|then\s+)?in\s+(?:python|matlab|octave|javascript|julia|excel|r)[.!?\s]*$|'
+    r'^(?:حالا\s+)?(?:(?:کد|اسکریپت|برنامه)\s*(?:ش|اش)|(?:برای\s+)?(?:همین|این محاسبه)\s+(?:کد|اسکریپت|برنامه))'
+    r'(?:\s+را)?(?:\s+(?:با|به)\s+(?:پایتون|متلب|اکسل))?(?:\s+(?:بده|بنویس|بزن))?[.!؟?\s]*$'
 )
 CIVIL_OPERATION = re.compile(
     r'\b(?:beams?|bridges?|bending|deflection|truss(?:es)?|girder|rebar|concrete|shear force|structural|stiffness|influence line|'
