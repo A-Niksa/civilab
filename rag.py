@@ -7,9 +7,11 @@ import logging
 import math
 import os
 import re
+import socket
 import ssl
 import subprocess
 import tempfile
+import threading
 import time
 import unicodedata
 import zipfile
@@ -20,6 +22,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 import rate_limit
@@ -54,6 +57,11 @@ ALTER TABLE tai_turns ADD COLUMN IF NOT EXISTS code JSONB;
 CREATE INDEX IF NOT EXISTS tai_turns_user ON tai_turns(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS tai_turns_time ON tai_turns(created_at DESC);
 CREATE INDEX IF NOT EXISTS tai_turns_pending ON tai_turns(created_at) WHERE status='pending';
+CREATE TABLE IF NOT EXISTS tai_stops (
+  user_id BIGINT NOT NULL REFERENCES users(id), request_id TEXT NOT NULL, created_at BIGINT NOT NULL,
+  PRIMARY KEY (user_id, request_id)
+);
+CREATE INDEX IF NOT EXISTS tai_stops_created ON tai_stops(created_at);
 """ + tai_chat.TURN_MIGRATION
 
 MODEL = os.environ.get('CIVILAB_TAI_MODEL', '').strip()
@@ -92,6 +100,9 @@ REFUSAL_EN = 'I can’t help with that request. I can answer civil engineering q
 UNSUPPORTED_EN = 'I don’t have enough information to answer confidently. Try adding context or narrowing the question.'
 CODE_TOPIC_FA = 'برای کدام محاسبهٔ مهندسی عمران نمونه‌کد می‌خواهی؟'
 CODE_TOPIC_EN = 'Which civil engineering calculation should the code illustrate?'
+STOPPED_FA = 'پاسخ متوقف شد.'
+STOPPED_EN = 'Reply stopped.'
+REQUEST_ID = re.compile(r'[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}')
 UNAVAILABLE_EN = 'I couldn’t prepare a reply right now. Please try again shortly. If the issue continues, contact support.'
 LANGUAGE_FA = 'پرسشت را به فارسی یا انگلیسی، بدون نویسه‌های نامرتبط، دوباره بنویس. اگر به اشتباه رد شد، با پشتیبانی تماس بگیر.'
 LANGUAGE_EN = 'Please rewrite your question in English or Persian without unrelated characters. If this was flagged by mistake, contact support.'
@@ -611,10 +622,49 @@ def generated(result, sources, response_language='fa', allow_code=False):
     return 'insufficient', insufficient, [], None
 
 
-def completion(parameters):
+class ReplyStopped(Exception):
+    pass
+
+
+class ReplyCancellation:
+    def __init__(self):
+        self.stopped = threading.Event()
+        self.finished = threading.Event()
+        self.socket = None
+        self.sent = False
+
+    def stop(self):
+        self.stopped.set()
+        sock = self.socket
+        if sock:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def check(self):
+        if self.stopped.is_set():
+            raise ReplyStopped()
+
+    def watch(self, dsn, password, turn_id):
+        try:
+            with psycopg.connect(dsn, password=password, connect_timeout=3, autocommit=True) as db:
+                while not self.finished.is_set():
+                    row = db.execute('SELECT status FROM tai_turns WHERE id=%s', (turn_id,)).fetchone()
+                    if row and row[0] == 'stopped':
+                        self.stop()
+                        break
+                    self.finished.wait(0.25)
+        except psycopg.Error as error:
+            LOG.warning('TAI cancellation watcher unavailable (%s)', type(error).__name__)
+
+
+def completion(parameters, cancellation=None):
     # Retry only failures before TLS is established. After sending a POST,
     # repeating it could bill the same request twice.
     for attempt in range(CONNECT_ATTEMPTS):
+        if cancellation:
+            cancellation.check()
         connection = http.client.HTTPSConnection(PROVIDER_HOST, timeout=CONNECT_TIMEOUT)
         try:
             connection.connect()
@@ -631,6 +681,10 @@ def completion(parameters):
                 return None, 0, 0, 0
     try:
         connection.sock.settimeout(REPLY_TIMEOUT)
+        if cancellation:
+            cancellation.socket = connection.sock
+            cancellation.check()
+            cancellation.sent = True
         connection.request(
             'POST', PROVIDER_PATH, json.dumps(parameters, ensure_ascii=False).encode(),
             {'Authorization':'Bearer ' + API_KEY, 'Content-Type':'application/json', 'Accept':'application/json'},
@@ -651,6 +705,8 @@ def completion(parameters):
             raise ValueError()
         return result, incoming, cached, outgoing
     except (http.client.HTTPException, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        if cancellation:
+            cancellation.check()
         LOG.warning('TAI provider response failed after sending the request (%s)', type(error).__name__)
         raise RuntimeError('uncertain provider response') from None
     finally:
@@ -661,6 +717,10 @@ def expire_requests(db, now):
     db.execute(
         "UPDATE tai_turns SET status='error',answer=%s,cost=reserved,reserved=0 "
         "WHERE status='pending' AND created_at<%s", (UNAVAILABLE, now - PENDING_SECONDS)
+    )
+    db.execute(
+        "UPDATE tai_turns SET cost=cost+reserved,reserved=0 "
+        "WHERE status='stopped' AND reserved>0 AND created_at<%s", (now - PENDING_SECONDS,)
     )
 
 
@@ -698,8 +758,7 @@ def code_reference(db, owner, chat_id, before=None):
 def asked(db, user, data, now):
     retry_id = data.get('retry_id')
     request_id = data.get('request_id')
-    if request_id is not None and (not isinstance(request_id, str) or not re.fullmatch(
-            r'[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}', request_id)):
+    if request_id is not None and (not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id)):
         raise RagError(400, 'شناسهٔ درخواست معتبر نیست.')
     question = data.get('question')
     if retry_id is None and (not isinstance(question, str) or not (question := tidy(question).strip())
@@ -746,6 +805,10 @@ def asked(db, user, data, now):
         chat = tai_chat.record_turn(db, owner, chat_id, question, now, accepted=False)
         return turn_result(db, user, ident, chat, now)
 
+    if request_id and db.execute(
+            'SELECT 1 FROM tai_stops WHERE user_id=%s AND request_id=%s', (owner, request_id)
+    ).fetchone():
+        return local_reply('stopped', STOPPED_EN if english else STOPPED_FA)
     if REJECT.search(query):
         return local_reply('refused', refused)
     if gibberish(question):
@@ -787,7 +850,7 @@ def asked(db, user, data, now):
                if not REJECT.search(normalized(row['text'])) and not PROVIDER.search(row['text'])][:4]
     if not API_KEY or not MODEL:
         raise RagError(503, 'ارتباط TAI با سرویس پاسخ‌گویی هنوز فعال نیست.')
-    if db.execute("SELECT count(*) AS total FROM tai_turns WHERE status='pending'").fetchone()['total'] >= 2 or db.execute(
+    if db.execute("SELECT count(*) AS total FROM tai_turns WHERE status='pending' OR (status='stopped' AND reserved>0)").fetchone()['total'] >= 2 or db.execute(
         "SELECT 1 FROM tai_turns WHERE user_id=%s AND status='pending'", (user['id'],)
     ).fetchone():
         raise RagError(429, 'TAI در حال آماده‌کردن پاسخ است. کمی بعد دوباره امتحان کنید.')
@@ -801,21 +864,58 @@ def asked(db, user, data, now):
         raise RagError(429, 'سقف مصرف سامانه تکمیل شده است. برای بررسی با پشتیبانی تماس بگیرید.')
     ident = add_turn(db, owner, chat_id, now, question, reserved=reserved, retry_of=retry_of, request_id=request_id)
     db.commit()  # The network call does not hold a PostgreSQL transaction open.
+    cancellation = ReplyCancellation() if request_id else None
+    if cancellation:
+        threading.Thread(target=cancellation.watch, args=(db.info.dsn, db.info.password, ident), daemon=True).start()
     try:
-        output, incoming, cached, outgoing = completion(parameters)
+        output, incoming, cached, outgoing = completion(parameters, cancellation)
         cost = (incoming - cached) * INPUT_RATE + cached * CACHE_RATE + outgoing * OUTPUT_RATE
         status, answer, citations, code = generated(output, sources, response_language, allow_code) if output else ('error', unavailable, [], None)
+    except ReplyStopped:
+        cost, incoming, cached, outgoing = (reserved if cancellation.sent else 0), 0, 0, 0
+        status, answer, citations, code = 'stopped', STOPPED_EN if english else STOPPED_FA, [], None
     except RuntimeError:
         cost, incoming, cached, outgoing = reserved, 0, 0, 0
         status, answer, citations, code = 'error', unavailable, [], None
-    db.execute(
-        "UPDATE tai_turns SET status=%s,answer=%s,sources=%s,code=%s,cost=%s,input_tokens=%s,cached_tokens=%s,output_tokens=%s,reserved=0 "
-        "WHERE id=%s AND status='pending'",
+    finally:
+        if cancellation:
+            cancellation.finished.set()
+    row = db.execute(
+        "UPDATE tai_turns SET status=CASE WHEN status='stopped' THEN status ELSE %s END,"
+        "answer=CASE WHEN status='stopped' THEN answer ELSE %s END,"
+        "sources=CASE WHEN status='stopped' THEN sources ELSE %s END,"
+        "code=CASE WHEN status='stopped' THEN code ELSE %s END,"
+        "cost=%s,input_tokens=%s,cached_tokens=%s,output_tokens=%s,reserved=0 "
+        "WHERE id=%s AND (status='pending' OR (status='stopped' AND reserved>0)) RETURNING status",
         (status, answer, json.dumps(citations, ensure_ascii=False), Jsonb(code) if code else None, cost, incoming, cached, outgoing, ident)
-    )
-    status = db.execute('SELECT status FROM tai_turns WHERE id=%s', (ident,)).fetchone()['status']
+    ).fetchone()
+    status = row['status'] if row else db.execute('SELECT status FROM tai_turns WHERE id=%s', (ident,)).fetchone()['status']
     chat = tai_chat.record_turn(db, owner, chat_id, question, now, accepted=status in ('answer','general','clarification'))
     return turn_result(db, user, ident, chat, now)
+
+
+def stop_reply(db, user, data, now):
+    request_id = data.get('request_id')
+    if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
+        raise RagError(400, 'شناسهٔ درخواست معتبر نیست.')
+    owner = user['id']
+    db.execute('SELECT pg_advisory_xact_lock(%s, %s)', (LOCK_NAMESPACE, SPEND_LOCK))
+    db.execute('DELETE FROM tai_stops WHERE created_at<%s', (now - 3600,))
+    db.execute(
+        'INSERT INTO tai_stops(user_id,request_id,created_at) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING',
+        (owner, request_id, now)
+    )
+    turn = db.execute('SELECT id,chat_id,question,status FROM tai_turns WHERE user_id=%s AND request_id=%s',
+                      (owner, request_id)).fetchone()
+    if not turn:
+        return {'turn':None}
+    chat = tai_chat.owned_chat(db, owner, turn['chat_id'], active=False)
+    if turn['status'] == 'pending':
+        db.execute(
+            "UPDATE tai_turns SET status='stopped',answer=%s WHERE id=%s AND status='pending'",
+            (STOPPED_EN if language(turn['question']) == 'en' else STOPPED_FA, turn['id'])
+        )
+    return {'turn':turn_result(db, user, turn['id'], chat, now)}
 
 
 def route(db, user, method, path, read_body, now):
@@ -831,6 +931,9 @@ def route(db, user, method, path, read_body, now):
         if match[2] == 'title':
             return tai_chat.rename(db, user['id'], int(match[1]), read_body())
         return tai_chat.archive(db, user['id'], int(match[1]), read_body(), now)
+    if path == '/tai/stop' and method == 'POST':
+        rate_limit.enforce(db, 'tai-stop', user['id'], 12, 60, now)
+        return stop_reply(db, user, read_body(), now)
     if path == '/tai/ask' and method == 'POST':
         rate_limit.enforce(db, 'tai-ask', user['id'], 8, 60, now, 'چند پرسش پشت سر هم فرستاده‌اید. یک دقیقه صبر کنید.')
         rate_limit.enforce(db, 'tai-ask-global', 'all', 65, 60, now)

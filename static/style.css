@@ -323,6 +323,8 @@ dialog::backdrop { background: #050805c9; }
 .tai-heading h1 { font-size: 1.65rem; line-height: 1.25; }
 .tai-heading h1 bdi { color: var(--highlight); letter-spacing: -.05em; font-family: ui-monospace, monospace; }
 .tai-heading p, .tai-sidebar p { color: var(--muted); font-size: .82rem; }
+.tai-log-wrap { display: flex; flex: 1; flex-direction: column; position: relative; }
+.tai-latest { position: absolute; z-index: 1; bottom: 10px; left: 50%; transform: translateX(-50%); background: var(--raised); border-radius: 50%; }
 .tai-timeline { flex: 1; padding: 16px 22px; min-height: 320px; max-height: min(640px, 65vh); overflow-y: auto; overscroll-behavior: contain; }
 .tai-intro { display: grid; justify-items: center; align-content: center; min-height: 315px; padding: 18px 0; text-align: center; gap: 6px; }
 .tai-intro .tile-icon { width: 65px; height: 65px; border-radius: 17px; }
