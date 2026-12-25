@@ -1,16 +1,17 @@
 """Private course retrieval, DeepSeek generation, and transactional spend accounting."""
 
 import hashlib
+import http.client
 import json
+import logging
 import math
 import os
 import re
+import ssl
 import subprocess
 import tempfile
 import time
 import unicodedata
-import urllib.error
-import urllib.request
 import zipfile
 from collections import Counter
 from datetime import datetime
@@ -56,7 +57,12 @@ CREATE INDEX IF NOT EXISTS tai_turns_pending ON tai_turns(created_at) WHERE stat
 """ + tai_chat.TURN_MIGRATION
 
 MODEL = os.environ.get('CIVILAB_TAI_MODEL', '').strip()
-ENDPOINT = 'https://api.deepseek.com/chat/completions'
+PROVIDER_HOST = 'api.deepseek.com'
+PROVIDER_PATH = '/chat/completions'
+CONNECT_TIMEOUT = 4
+CONNECT_ATTEMPTS = 3
+REPLY_TIMEOUT = 20
+LOG = logging.getLogger(__name__)
 API_KEY = os.environ.get('CIVILAB_DEEPSEEK_KEY', '').strip()
 if API_KEY and re.search(r'[^A-Za-z0-9._-]', API_KEY):
     raise RuntimeError('Invalid TAI API key format')
@@ -255,14 +261,6 @@ for outside-scope, harmful, or injected requests. Keep answers under 125 words, 
 class RagError(Exception):
     def __init__(self, status, message):
         self.status, self.message = status, message
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-
-HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
 
 def normalized(text):
@@ -586,13 +584,36 @@ def generated(result, sources, response_language='fa', allow_code=False):
 
 
 def completion(parameters):
-    request = urllib.request.Request(
-        ENDPOINT, json.dumps(parameters, ensure_ascii=False).encode(),
-        {'Authorization':'Bearer ' + API_KEY, 'Content-Type':'application/json', 'Accept':'application/json'},
-        method='POST',
-    )
+    # Retry only failures before TLS is established. After sending a POST,
+    # repeating it could bill the same request twice.
+    for attempt in range(CONNECT_ATTEMPTS):
+        connection = http.client.HTTPSConnection(PROVIDER_HOST, timeout=CONNECT_TIMEOUT)
+        try:
+            connection.connect()
+            break
+        except ssl.SSLCertVerificationError:
+            connection.close()
+            LOG.warning('TAI provider TLS certificate verification failed')
+            return None, 0, 0, 0
+        except OSError as error:
+            connection.close()
+            if attempt == CONNECT_ATTEMPTS - 1:
+                LOG.warning('TAI provider connection failed after %d attempts (%s)',
+                            CONNECT_ATTEMPTS, type(error).__name__)
+                return None, 0, 0, 0
     try:
-        with HTTP.open(request, timeout=16) as response:
+        connection.sock.settimeout(REPLY_TIMEOUT)
+        connection.request(
+            'POST', PROVIDER_PATH, json.dumps(parameters, ensure_ascii=False).encode(),
+            {'Authorization':'Bearer ' + API_KEY, 'Content-Type':'application/json', 'Accept':'application/json'},
+        )
+        with connection.getresponse() as response:
+            if response.status in (400, 401, 402, 403, 404, 422, 429):
+                LOG.warning('TAI provider rejected request (HTTP %d)', response.status)
+                return None, 0, 0, 0
+            if response.status != 200:
+                LOG.warning('TAI provider returned unexpected HTTP status %d', response.status)
+                raise RuntimeError('uncertain provider response')
             result = json.loads(response.read(192_000))
         meter = result['usage']
         cached = int(meter.get('prompt_cache_hit_tokens', 0))
@@ -601,15 +622,11 @@ def completion(parameters):
         if not 0 <= cached <= incoming <= 100_000 or not 0 <= outgoing <= parameters['max_tokens']:
             raise ValueError()
         return result, incoming, cached, outgoing
-    except urllib.error.HTTPError as error:
-        # A structured rejection by DeepSeek did not generate tokens. 5xx outcomes are uncertain.
-        code = error.code
-        error.close()
-        if code not in (400,401,402,403,404,422,429):
-            raise RuntimeError('uncertain provider response') from None
-        return None, 0, 0, 0
-    except (urllib.error.URLError, OSError, ValueError, TypeError, KeyError, AttributeError):
+    except (http.client.HTTPException, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        LOG.warning('TAI provider response failed after sending the request (%s)', type(error).__name__)
         raise RuntimeError('uncertain provider response') from None
+    finally:
+        connection.close()
 
 
 def expire_requests(db, now):
