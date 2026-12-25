@@ -358,7 +358,13 @@ dialog::backdrop { background: #050805c9; }
 .tai-votes .icon-button { min-height: 29px; width: 32px; border-radius: 7px; }
 .tai-votes .icon { width: 15px; height: 15px; }
 .tai-votes .icon-button[aria-pressed="true"] { color: var(--highlight); border-color: var(--highlight); background: var(--raised); }
-.tai-pending { display: flex; align-items: center; gap: 9px; color: var(--muted); margin: 8px 0; font-size: .85rem; }
+.tai-retry { min-height: 29px; padding: 3px 8px; font-size: .73rem; }
+.tai-pending { display: flex; align-items: center; gap: 9px; color: var(--muted); padding: 5px 10px; border: 1px solid var(--line); border-radius: 12px; font-size: .79rem; }
+.tai-turn-enter > .tai-question, .tai-reply-enter { animation: tai-arrive 175ms ease-out both; }
+@keyframes tai-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .tai-turn-enter > .tai-question, .tai-reply-enter, .thinking-dots i { animation: none; }
+}
 .thinking-dots { display: flex; gap: 3px; direction: ltr; }
 .thinking-dots i { background: var(--highlight); width: 5px; height: 5px; border-radius: 50%; animation: tai-pulse 1.2s ease-in-out infinite; }
 .thinking-dots i:nth-child(2) { animation-delay: .18s; }
@@ -389,7 +395,6 @@ dialog::backdrop { background: #050805c9; }
   .tai-composer .button .icon { width: 16px; height: 16px; }
   .tai-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (prefers-reduced-motion: reduce) { .thinking-dots i { animation: none; } }
 
 .tai-form-note { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1px 9px; }
 .tai-help-link { color: var(--muted); font-size: .73rem; text-decoration: underline; text-underline-offset: 3px; }

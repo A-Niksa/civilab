@@ -26,6 +26,9 @@ BEGIN
 END
 $migration$;
 CREATE INDEX IF NOT EXISTS tai_turns_chat_history ON tai_turns(chat_id, id DESC);
+ALTER TABLE tai_turns ADD COLUMN IF NOT EXISTS retry_of BIGINT REFERENCES tai_turns(id);
+ALTER TABLE tai_turns ADD COLUMN IF NOT EXISTS request_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS tai_turns_request ON tai_turns(user_id, request_id) WHERE request_id IS NOT NULL;
 """
 
 NEW_TITLE = 'گفت‌وگوی تازه'
@@ -147,27 +150,38 @@ def list_chats(db, owner):
     ).fetchall()
 
 
+# Every attempt stays in the ledger. Only the latest finished reply for each
+# original message is visible, in the original message's position.
+VISIBLE_TURNS = """
+SELECT DISTINCT ON (coalesce(retry_of,id)) *, coalesce(retry_of,id) AS slot
+FROM tai_turns
+WHERE chat_id=%s AND user_id=%s AND status<>'pending'
+ORDER BY coalesce(retry_of,id), id DESC
+"""
+
+
 def history(db, owner, chat_id):
     rows = db.execute(
-        'SELECT id,question,answer,sources,code,status,vote,created_at FROM tai_turns '
-        "WHERE chat_id=%s AND user_id=%s AND status<>'pending' ORDER BY id", (chat_id, owner)
+        'SELECT id,slot,question,answer,sources,code,status,vote,created_at FROM (' + VISIBLE_TURNS +
+        ') AS visible ORDER BY slot', (chat_id, owner)
     ).fetchall()
     return [{**row, 'sources':json.loads(row['sources'])} for row in rows]
 
 
-def context(db, owner, chat_id):
+def context(db, owner, chat_id, before=None):
     rows = db.execute(
-        "SELECT left(question,550) AS question,left(answer,950) AS answer,code,status FROM tai_turns "
-        "WHERE chat_id=%s AND user_id=%s AND status IN ('answer','general','clarification') ORDER BY id DESC LIMIT 4",
-        (chat_id, owner)
+        'SELECT left(question,550) AS question,left(answer,950) AS answer,code,status FROM (' +
+        VISIBLE_TURNS + ") AS visible WHERE slot<coalesce(%s::bigint,9223372036854775807) "
+        "AND status IN ('answer','general','clarification') ORDER BY slot DESC LIMIT 4", (chat_id, owner, before)
     ).fetchall()
     return list(reversed(rows))
 
 
-def recent_questions(db, owner, chat_id):
+def recent_questions(db, owner, chat_id, before=None):
     return db.execute(
-        'SELECT left(question,550) AS question,left(answer,950) AS answer,status FROM tai_turns '
-        "WHERE chat_id=%s AND user_id=%s AND status<>'pending' ORDER BY id DESC LIMIT 4", (chat_id, owner)
+        'SELECT left(question,550) AS question,left(answer,950) AS answer,status FROM (' +
+        VISIBLE_TURNS + ') AS visible WHERE slot<coalesce(%s::bigint,9223372036854775807) '
+        'ORDER BY slot DESC LIMIT 4', (chat_id, owner, before)
     ).fetchall()
 
 

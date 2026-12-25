@@ -252,7 +252,7 @@ If an in-scope question has more than one plausible meaning or lacks an input th
 ask one short, specific question in the user's language. For example, ask which load or support condition
 applies, or which output the user wants. Do not invent missing values for their specific case. For an explicitly illustrative example, you may choose simple assumptions and label them. If useful,
 add one sentence explaining what you need. Use earlier clarification questions to interpret the user's
-next answer and continue the original task. If you can already answer, do so. You may then ask a short
+next answer and continue the original task. If retry is true, answer the same question afresh and use a clearer explanation or example where useful. If you can already answer, do so. You may then ask a short
 follow-up only if it helps the student take a clear next step.
 Return one JSON object. Use one of these forms:
 {"status":"answer","answer":"...","citations":[{"id":123,"quote":"exact supporting phrase from excerpt 123"}]}
@@ -525,7 +525,7 @@ def chat_page(db, user, now, chat_id=None):
             'usage':usage(db, user, now), 'configured':bool(API_KEY and MODEL)}
 
 
-def chat_parameters(question, sources, context, response_language, allow_code=False, referenced_question=None):
+def chat_parameters(question, sources, context, response_language, allow_code=False, referenced_question=None, retry=False):
     evidence = [{'id':row['id'], 'excerpt':row['text']} for row in sources]
     earlier = [{'question':turn['question'],'answer':turn['answer'],'status':turn['status']} for turn in context]
     if allow_code and context and (code := context[-1]['code']):
@@ -534,10 +534,12 @@ def chat_parameters(question, sources, context, response_language, allow_code=Fa
                   'code_eligible':allow_code, 'excerpts':evidence}
     if referenced_question:
         input_data['referenced_engineering_question'] = referenced_question
+    if retry:
+        input_data['retry'] = True
     message = json.dumps(input_data, ensure_ascii=False, separators=(',', ':'))
     return {'model':MODEL, 'messages':[{'role':'system','content':SYSTEM},{'role':'user','content':message}],
             'response_format':{'type':'json_object'}, 'thinking':{'type':'disabled'},
-            'temperature':0.1, 'max_tokens':MAX_CODE_OUTPUT if allow_code else MAX_OUTPUT, 'stream':False}
+            'temperature':0.35 if retry else 0.1, 'max_tokens':MAX_CODE_OUTPUT if allow_code else MAX_OUTPUT, 'stream':False}
 
 
 def decode_answer(content):
@@ -661,15 +663,24 @@ def expire_requests(db, now):
     )
 
 
-def add_turn(db, user_id, chat_id, now, question, status='pending', answer='', reserved=0):
+def add_turn(db, owner, chat_id, now, question, status='pending', answer='', reserved=0, retry_of=None, request_id=None):
     return db.execute(
-        'INSERT INTO tai_turns(user_id,chat_id,created_at,question,status,answer,reserved) VALUES(%s,%s,%s,%s,%s,%s,%s) RETURNING id',
-        (user_id, chat_id, now, question, status, answer, reserved)
+        'INSERT INTO tai_turns(user_id,chat_id,created_at,question,status,answer,reserved,retry_of,request_id) '
+        'VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id',
+        (owner, chat_id, now, question, status, answer, reserved, retry_of, request_id)
     ).fetchone()['id']
 
 
-def code_reference(db, owner, chat_id):
-    for turn in tai_chat.recent_questions(db, owner, chat_id):
+def turn_result(db, user, ident, chat, now):
+    row = db.execute(
+        'SELECT id,coalesce(retry_of,id) AS slot,question,answer,sources,code,status,vote '
+        'FROM tai_turns WHERE id=%s', (ident,)
+    ).fetchone()
+    return {**row, 'sources':json.loads(row['sources']), 'chat':chat, 'usage':usage(db, user, now)}
+
+
+def code_reference(db, owner, chat_id, before=None):
+    for turn in tai_chat.recent_questions(db, owner, chat_id, before):
         question = normalized(turn['question'])
         if tai_code.OUTSIDE.search(question) or REJECT.search(question) or PROVIDER.search(question):
             break
@@ -684,15 +695,41 @@ def code_reference(db, owner, chat_id):
 
 
 def asked(db, user, data, now):
+    retry_id = data.get('retry_id')
+    request_id = data.get('request_id')
+    if request_id is not None and (not isinstance(request_id, str) or not re.fullmatch(
+            r'[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}', request_id)):
+        raise RagError(400, 'شناسهٔ درخواست معتبر نیست.')
     question = data.get('question')
-    if not isinstance(question, str) or not (question := tidy(question).strip()) or len(question) > MAX_QUESTION:
+    if retry_id is None and (not isinstance(question, str) or not (question := tidy(question).strip())
+                             or len(question) > MAX_QUESTION):
         raise RagError(400, 'پرسش باید بین ۱ تا ۷۲۰ نویسه باشد.')
+    if retry_id is not None and (type(retry_id) is not int or not 1 <= retry_id < 10**12):
+        raise RagError(400, 'شناسهٔ پاسخ معتبر نیست.')
     chat_id = data.get('chat_id')
     if chat_id is not None and (type(chat_id) is not int or not 1 <= chat_id < 10**12):
         raise RagError(400, 'شناسهٔ گفت‌وگو معتبر نیست.')
     owner = user['id']
     db.execute('SELECT pg_advisory_xact_lock(%s, %s)', (LOCK_NAMESPACE, SPEND_LOCK))
     expire_requests(db, now)
+    if request_id:
+        existing = db.execute('SELECT id,chat_id,status FROM tai_turns WHERE user_id=%s AND request_id=%s',
+                              (owner, request_id)).fetchone()
+        if existing:
+            chat = tai_chat.owned_chat(db, owner, existing['chat_id'])
+            if existing['status'] == 'pending':
+                raise RagError(429, 'پاسخ هنوز آماده نشده است. کمی بعد دوباره امتحان کنید.')
+            return turn_result(db, user, existing['id'], chat, now)
+    retry_of = None
+    if retry_id is not None:
+        previous = db.execute(
+            "SELECT question,coalesce(retry_of,id) AS slot FROM tai_turns "
+            "WHERE id=%s AND user_id=%s AND chat_id=%s AND status NOT IN ('pending','refused','identity')",
+            (retry_id, owner, chat_id)
+        ).fetchone()
+        if not previous:
+            raise RagError(404, 'پاسخ پیدا نشد.')
+        question, retry_of = previous['question'], previous['slot']
     if chat_id is None:
         selected = tai_chat.active_chat(db, owner) if 'chat_id' not in data else None
         chat_id = selected['id'] if selected else tai_chat.new_chat(db, owner, now)['id']
@@ -704,10 +741,9 @@ def asked(db, user, data, now):
     unavailable = UNAVAILABLE_EN if english else UNAVAILABLE
 
     def local_reply(status, answer):
-        ident = add_turn(db, owner, chat_id, now, question, status, answer)
+        ident = add_turn(db, owner, chat_id, now, question, status, answer, retry_of=retry_of, request_id=request_id)
         chat = tai_chat.record_turn(db, owner, chat_id, question, now, accepted=False)
-        return {'id':ident,'question':question,'answer':answer,'sources':[],'code':None,'status':status,'vote':None,
-                'chat':chat,'usage':usage(db, user, now)}
+        return turn_result(db, user, ident, chat, now)
 
     if REJECT.search(query):
         return local_reply('refused', refused)
@@ -718,13 +754,13 @@ def asked(db, user, data, now):
     if PROVIDER.search(query):
         return local_reply('refused', refused)
     _, concepts = vector(query)
-    context = tai_chat.context(db, owner, chat_id)
+    context = tai_chat.context(db, owner, chat_id, retry_of)
     engineering_context = bool(tai_code.CIVIL_OPERATION.search(query))
     code_followup = bool(tai_code.FOLLOWUP.fullmatch(query))
     wants_code = code_followup or bool(tai_code.REQUEST.search(query))
     referenced_question = None
     if code_followup and not engineering_context:
-        referenced_question = code_reference(db, owner, chat_id)
+        referenced_question = code_reference(db, owner, chat_id, retry_of)
         if not referenced_question:
             return local_reply('clarification', CODE_TOPIC_EN if english else CODE_TOPIC_FA)
     if not wants_code and context and context[-1]['status'] == 'clarification':
@@ -732,7 +768,7 @@ def asked(db, user, data, now):
         earlier_code_request = tai_code.REQUEST.search(earlier_question) or tai_code.FOLLOWUP.fullmatch(earlier_question)
         if earlier_code_request and len(query.split()) <= 16:
             if not engineering_context:
-                referenced_question = code_reference(db, owner, chat_id)
+                referenced_question = code_reference(db, owner, chat_id, retry_of)
             wants_code = engineering_context or referenced_question is not None
     if wants_code and tai_code.OUTSIDE.search(query):
         return local_reply('refused', refused)
@@ -754,7 +790,7 @@ def asked(db, user, data, now):
         "SELECT 1 FROM tai_turns WHERE user_id=%s AND status='pending'", (user['id'],)
     ).fetchone():
         raise RagError(429, 'TAI در حال آماده‌کردن پاسخ است. کمی بعد دوباره امتحان کنید.')
-    parameters = chat_parameters(question, sources, context, response_language, allow_code, referenced_question)
+    parameters = chat_parameters(question, sources, context, response_language, allow_code, referenced_question, retry=retry_of is not None)
     input_ceiling = 256 + sum(len(message['content'].encode()) for message in parameters['messages'])
     reserved = input_ceiling * INPUT_RATE + parameters['max_tokens'] * OUTPUT_RATE
     current = usage(db, user, now)
@@ -762,7 +798,7 @@ def asked(db, user, data, now):
         raise RagError(429, 'سقف مصرف حساب شما تکمیل شده است. برای بررسی با پشتیبانی تماس بگیرید.')
     if db.execute('SELECT coalesce(sum(cost + reserved),0)::bigint AS total FROM tai_turns').fetchone()['total'] + reserved > TOTAL_BUDGET:
         raise RagError(429, 'سقف مصرف سامانه تکمیل شده است. برای بررسی با پشتیبانی تماس بگیرید.')
-    ident = add_turn(db, owner, chat_id, now, question, reserved=reserved)
+    ident = add_turn(db, owner, chat_id, now, question, reserved=reserved, retry_of=retry_of, request_id=request_id)
     db.commit()  # The network call does not hold a PostgreSQL transaction open.
     try:
         output, incoming, cached, outgoing = completion(parameters)
@@ -776,10 +812,9 @@ def asked(db, user, data, now):
         "WHERE id=%s AND status='pending'",
         (status, answer, json.dumps(citations, ensure_ascii=False), Jsonb(code) if code else None, cost, incoming, cached, outgoing, ident)
     )
-    stored = db.execute('SELECT status,answer,sources,code FROM tai_turns WHERE id=%s', (ident,)).fetchone()
-    chat = tai_chat.record_turn(db, owner, chat_id, question, now, accepted=stored['status'] in ('answer','general','clarification'))
-    return {'id':ident,'question':question,'answer':stored['answer'],'sources':json.loads(stored['sources']),
-            'status':stored['status'],'code':stored['code'],'vote':None,'chat':chat,'usage':usage(db, user, now)}
+    status = db.execute('SELECT status FROM tai_turns WHERE id=%s', (ident,)).fetchone()['status']
+    chat = tai_chat.record_turn(db, owner, chat_id, question, now, accepted=status in ('answer','general','clarification'))
+    return turn_result(db, user, ident, chat, now)
 
 
 def route(db, user, method, path, read_body, now):

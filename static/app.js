@@ -440,22 +440,38 @@ function taiCode(block) {
 function taiAccuracy(answer) {
   return taiLanguage(answer) === 'en'
     ? '<small class="tai-accuracy" lang="en" dir="ltr">TAI can make mistakes.</small>'
-    : '<small class="tai-accuracy" lang="fa" dir="rtl">ممکن است TAI اشتباه کند.</small>';
+    : '<small class="tai-accuracy" lang="fa" dir="rtl"><bdi dir="ltr">TAI</bdi> ممکن است اشتباه کند</small>';
+}
+
+function taiQuestion(question) {
+  return `<div class="tai-question"><span>شما</span>${taiText(question)}</div>`;
+}
+
+function taiRetry(label, attributes) {
+  return `<button class="button tai-retry" type="button" ${attributes}>${icon('refresh')} ${label}</button>`;
+}
+
+function taiWaiting() {
+  return `<div class="tai-reply tai-reply-enter"><span class="tile-icon">${icon('tai')}</span>
+    <div class="tai-pending" role="status"><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    TAI در حال آماده‌کردن پاسخ است…</div></div>`;
 }
 
 function taiTurn(turn) {
   const sources = turn.sources.length ? `<details class="tai-citations"><summary>منابعی که به آن‌ها رجوع کردم</summary>
     <ul>${turn.sources.map(source => `<li><strong>${esc(source.title)} · ${esc(source.locator)}</strong>
       <blockquote>${taiText(source.quote)}</blockquote></li>`).join('')}</ul></details>` : '';
-  return `<article class="tai-turn">
-    <div class="tai-question"><span>شما</span>${taiText(turn.question)}</div>
+  return `<article class="tai-turn" data-slot="${turn.slot ?? turn.id}">
+    ${taiQuestion(turn.question)}
     <div class="tai-reply"><span class="tile-icon">${icon('tai')}</span><div class="tai-answer">
       <strong>TAI</strong>${taiText(turn.answer)}${taiCode(turn.code)}
       ${sources}
       ${turn.status === 'general' ? '<small class="tai-provenance">دانش عمومی مهندسی</small>' : ''}
-      <div class="tai-votes" role="group" aria-label="بازخورد پاسخ">
-        <button type="button" class="icon-button" data-vote="1" data-turn="${turn.id}" aria-pressed="${turn.vote === 1}" title="پاسخ مفید بود" aria-label="پاسخ مفید بود">${icon('like')}</button>
-        <button type="button" class="icon-button" data-vote="-1" data-turn="${turn.id}" aria-pressed="${turn.vote === -1}" title="پاسخ مفید نبود" aria-label="پاسخ مفید نبود">${icon('dislike')}</button>
+      <div class="tai-votes" role="group" aria-label="گزینه‌های پاسخ">
+        ${turn.status !== 'error' ? `<button type="button" class="icon-button" data-vote="1" data-turn="${turn.id}" aria-pressed="${turn.vote === 1}" title="پاسخ مفید بود" aria-label="پاسخ مفید بود">${icon('like')}</button>
+        <button type="button" class="icon-button" data-vote="-1" data-turn="${turn.id}" aria-pressed="${turn.vote === -1}" title="پاسخ مفید نبود" aria-label="پاسخ مفید نبود">${icon('dislike')}</button>` : ''}
+        ${!['refused','identity'].includes(turn.status)
+          ? taiRetry(turn.status === 'error' ? 'تلاش دوباره' : 'پاسخ دوباره', `data-retry="${turn.id}"`) : ''}
       </div>
       ${taiAccuracy(turn.answer)}
     </div></div>
@@ -503,7 +519,6 @@ function taiView(data) {
             <p>دربارهٔ مهندسی عمران، آزمایش‌های درس یا موضوعات مرتبط، به فارسی یا انگلیسی بپرس. اگر TAI از منابع سیویلب استفاده کند، آن‌ها را کنار پاسخ می‌بینی.</p>
             <div class="tai-examples">${examples.map((example, i) => `<button class="button" type="button" data-example="${i}"><bdi dir="auto">${esc(example)}</bdi> ${icon('up')}</button>`).join('')}</div>
           </div>`}
-          <div class="tai-pending" id="tai-pending" role="status" hidden><span class="thinking-dots"><i></i><i></i><i></i></span> TAI در حال آماده‌کردن پاسخ است…</div>
         </div>
         <form class="form tai-form" id="tai-form">
           <label for="tai-question">پرسش شما</label>
@@ -544,7 +559,6 @@ function taiHelp() {
 function mountTai(data) {
   const form = document.querySelector('#tai-form');
   const log = document.querySelector('#tai-timeline');
-  const pending = document.querySelector('#tai-pending');
   const conversations = document.querySelector('.tai-conversations');
   const list = conversations.querySelector('#tai-chat-list');
   const historyPanel = conversations.querySelector('#tai-chat-history');
@@ -605,16 +619,86 @@ function mountTai(data) {
       button.disabled = false;
     }
   });
-  const scrollBottom = () => { log.scrollTop = log.scrollHeight; };
+  const composer = form.elements.question;
+  const submit = form.querySelector('button[type=submit]');
+  const requests = new WeakMap();
+  let busy = false;
+  const scrollBottom = (behavior = 'instant') => log.scrollTo({top:log.scrollHeight, behavior});
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const revealLatest = () => scrollBottom(reducedMotion.matches ? 'instant' : 'smooth');
+
+  async function send(question, article, payload) {
+    const chatHash = location.hash;
+    if (busy || (chatHash !== '#tai' && chatHash !== '#tai/' + data.chat?.id)) return;
+    busy = true;
+    submit.disabled = true;
+    const reveal = !article || log.scrollHeight - log.scrollTop - log.clientHeight < 90;
+    if (article) {
+      article.querySelector('.tai-reply').outerHTML = taiWaiting();
+    } else {
+      log.querySelector('#tai-intro')?.remove();
+      log.insertAdjacentHTML('beforeend', `<article class="tai-turn tai-turn-enter">${taiQuestion(question)}${taiWaiting()}</article>`);
+      article = log.lastElementChild;
+      composer.value = '';
+      composer.focus({preventScroll:true});
+    }
+    if (reveal) revealLatest();
+    try {
+      const turn = await api('/tai/ask', payload);
+      if (!form.isConnected || location.hash !== chatHash) return;
+      if (turn.chat) {
+        data.chat = turn.chat;
+        if (!turn.chat.archived_at) {
+          data.chats = [turn.chat, ...data.chats.filter(chat => chat.id !== turn.chat.id)];
+          window.history.replaceState(null, '', '#tai/' + turn.chat.id);
+        }
+        title.textContent = turn.chat.title;
+        refreshList();
+      }
+      const template = document.createElement('template');
+      template.innerHTML = taiTurn(turn);
+      const reply = template.content.querySelector('.tai-reply');
+      reply.classList.add('tai-reply-enter');
+      article.querySelector('.tai-reply').replaceWith(reply);
+      article.dataset.slot = turn.slot ?? turn.id;
+      const focusWasLost = payload.retry_id && document.activeElement === document.body;
+      if (focusWasLost) reply.querySelector('[data-retry]')?.focus({preventScroll:true});
+      void renderTaiMath(article).then(() => { if (reveal) revealLatest(); });
+      document.querySelector('#tai-quota').innerHTML = taiQuota(turn.usage);
+    } catch (error) {
+      if (!article.isConnected || location.hash !== chatHash) return;
+      article.querySelector('.tai-reply').outerHTML = `<div class="tai-reply tai-reply-enter">
+        <span class="tile-icon">${icon('tai')}</span><div class="tai-answer"><strong>TAI</strong>
+        <p role="status">${esc(error.message)}</p>${taiRetry('تلاش دوباره', 'data-repeat')}
+        ${taiAccuracy(error.message)}</div></div>`;
+      requests.set(article, {question, payload});
+      if (reveal) revealLatest();
+    } finally {
+      busy = false;
+      submit.disabled = false;
+    }
+  }
+
   if (data.turns.length) {
     scrollBottom();
-    void renderTaiMath(log).then(scrollBottom);
+    void renderTaiMath(log).then(() => scrollBottom());
   }
   log.addEventListener('click', async event => {
     const example = event.target.closest('[data-example]');
     if (example) {
       form.elements.question.value = examples[Number(example.dataset.example)];
       form.elements.question.focus();
+      return;
+    }
+    const retry = event.target.closest('[data-retry], [data-repeat]');
+    if (retry) {
+      const article = retry.closest('.tai-turn');
+      if (retry.hasAttribute('data-repeat')) {
+        const previous = requests.get(article);
+        if (previous) void send(previous.question, article, previous.payload);
+      } else {
+        void send('', article, {retry_id:Number(retry.dataset.retry), chat_id:data.chat.id, request_id:crypto.randomUUID()});
+      }
       return;
     }
     const button = event.target.closest('[data-vote]');
@@ -634,45 +718,17 @@ function mountTai(data) {
       for (const control of siblings) control.disabled = false;
     }
   });
-  form.elements.question.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !form.querySelector('button').disabled) {
+  composer.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !busy) {
       event.preventDefault();
       form.requestSubmit();
     }
   });
-  bindForm(form, async fields => {
-    const chatHash = location.hash;
-    if (chatHash !== '#tai' && chatHash !== '#tai/' + data.chat?.id) return;
-    const question = String(fields.get('question')).trim();
-    if (!question) throw new Error('اول پرسشت را بنویس.');
-    form.elements.question.readOnly = true;
-    pending.hidden = false;
-    scrollBottom();
-    try {
-      const turn = await api('/tai/ask', {question, chat_id:data.chat?.id ?? null});
-      if (!form.isConnected || location.hash !== chatHash) return;
-      if (turn.chat) {
-        data.chat = turn.chat;
-        if (!turn.chat.archived_at) {
-          data.chats = [turn.chat, ...data.chats.filter(chat => chat.id !== turn.chat.id)];
-          window.history.replaceState(null, '', '#tai/' + turn.chat.id);
-        }
-        title.textContent = turn.chat.title;
-        refreshList();
-      }
-      log.querySelector('#tai-intro')?.remove();
-      pending.insertAdjacentHTML('beforebegin', taiTurn(turn));
-      void renderTaiMath(log).then(scrollBottom);
-      form.elements.question.value = '';
-      const quota = document.querySelector('#tai-quota');
-      if (quota && log.isConnected) quota.innerHTML = taiQuota(turn.usage);
-    } finally {
-      form.elements.question.readOnly = false;
-      pending.hidden = true;
-      if (form.isConnected) {
-        scrollBottom();
-        form.elements.question.focus({preventScroll:true});
-      }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const question = composer.value.trim();
+    if (question && !busy) {
+      void send(question, null, {question, chat_id:data.chat?.id ?? null, request_id:crypto.randomUUID()});
     }
   });
 }
