@@ -157,8 +157,8 @@ def history(db, owner, chat_id):
 
 def context(db, owner, chat_id):
     rows = db.execute(
-        "SELECT left(question,550) AS question,left(answer,950) AS answer,code FROM tai_turns "
-        "WHERE chat_id=%s AND user_id=%s AND status IN ('answer','general') ORDER BY id DESC LIMIT 4",
+        "SELECT left(question,550) AS question,left(answer,950) AS answer,code,status FROM tai_turns "
+        "WHERE chat_id=%s AND user_id=%s AND status IN ('answer','general','clarification') ORDER BY id DESC LIMIT 4",
         (chat_id, owner)
     ).fetchall()
     return list(reversed(rows))

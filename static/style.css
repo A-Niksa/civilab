@@ -346,6 +346,7 @@ dialog::backdrop { background: #050805c9; }
 .tai-reply .tile-icon { flex: none; width: 29px; height: 29px; margin: 0; }
 .tai-reply .tile-icon .icon { width: 15px; height: 15px; }
 .tai-answer { flex: 1; min-width: 0; padding: 1px 0; }
+.tai-accuracy { display: block; margin-top: 5px; color: var(--muted); font-size: .69rem; text-align: start; }
 .tai-answer > strong { font-size: .82rem; }
 .tai-answer > p { line-height: 1.95; }
 .tai-citations { margin-top: 8px; max-width: 650px; color: var(--muted); font-size: .79rem; }

@@ -35,11 +35,13 @@ CIVIL_OPERATION = re.compile(
     r'stress(?:\s+(?:vs\.?|versus)\s+|\s+and\s+(?:(?:its|the)\s+)?(?:corresponding\s+)?|\s*[-–—/]\s*|\s+)strain|ultimate tensile strength|'
     r'seismic|reinforcement|buckling|foundation|footing|soil|geotech\w*|settlement|hydrometer|sieve|'
     r'pavement|traffic flow|transportation|headway|aadt|runoff|stormwater|hydraulic|hydrology|pipe flow|groundwater|infiltration|evapotranspiration|drainage|reservoir|'
+    r'darcy(?:\s*[-–—/]\s*|\s+)brinkman|darcy(?:’s|\x27s)? law|porous (?:media|medium) flow|flow through porous (?:media|medium)|'
     r'manning|open channel|culvert|weir|earthwork|cut and fill|surveying|leveling|tacheometry|'
     r'cross.slope|asphalt|consolidation|permeability|retaining wall|water treatment|wastewater)\b|'
     r'\bتیر(?:ها|چه)?\b|خمش|خیز|لنگر|خرپا|سازه|بتن|آرماتور|کمانش|لرزه|پی\s*سازی|خاک|ژئوتکنیک|'
     r'تنش(?:\s+(?:در\s+برابر|بر\s+حسب|و)\s+|\s*[-–—/]\s*|\s+)کرنش|'
     r'هیدرومتر|الک|فونداسیون|شالوده|نشست|تراکم|تحکیم|باربری|مقاومت\s*برشی|ترافیک|هیدرولیک|هیدرولوژی|'
+    r'دارسی(?:\s*[-–—/]\s*|\s+)برینک\s*م[اَ]?ن|قانون\s+دارسی|جریان\s+در\s+محیط\s+متخلخل|'
     r'زهکشی|رواناب|مانینگ|کانال\s*باز|افت\s*هد|جریان\s*لوله|راه\s*سازی|روسازی|آسفالت|'
     r'نقشه\s*برداری|ترازیابی|خاکبرداری|خاکریزی|دیوار\s*حائل|فاضلاب|تصفیه\s*آب',
     re.I,
@@ -92,10 +94,11 @@ def validate(snippet):
         safe_check = re.sub(r'''(?m)^\s*if\s+__name__\s*==\s*(["'])__main__\1\s*:\s*$''', '', source)
     if OUTSIDE.search(title + ' ' + source) or CAPABILITY.search(safe_check) or '<script' in source.lower():
         return None
-    if not CIVIL_OPERATION.search(title):
+    title_terms = title.replace('\u200c', ' ')
+    if not CIVIL_OPERATION.search(title_terms):
         return None
-    source_terms = source.replace('_', ' ')
-    stress_strain_inputs = (STRESS.search(title) and STRAIN.search(title)
+    source_terms = source.replace('_', ' ').replace('\u200c', ' ')
+    stress_strain_inputs = (STRESS.search(title_terms) and STRAIN.search(title_terms)
                             and STRESS.search(source_terms) and STRAIN.search(source_terms))
     if language != 'excel' and not (CIVIL_OPERATION.search(source_terms) or stress_strain_inputs):
         return None

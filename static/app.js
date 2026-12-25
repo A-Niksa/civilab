@@ -396,23 +396,23 @@ async function renderTaiMath(container) {
   }
 }
 
-function taiText(text) {
-  function textLanguage(value) {
-    const latin = value.match(/\p{Script=Latin}+/gu)?.length || 0;
-    const arabic = (value.match(/\p{Script=Arabic}+/gu) || []).filter(word => /\p{L}/u.test(word)).length;
-    return latin || arabic ? (latin > arabic ? 'en' : 'fa') : null;
-  }
+function taiLanguage(value) {
+  const latin = value.match(/\p{Script=Latin}+/gu)?.length || 0;
+  const arabic = (value.match(/\p{Script=Arabic}+/gu) || []).filter(word => /\p{L}/u.test(word)).length;
+  return latin || arabic ? (latin > arabic ? 'en' : 'fa') : null;
+}
 
+function taiText(text) {
   const blocks = String(text ?? '').split(displayTex);
   const prose = blocks.filter((_, index) => index % 2 === 0)
     .flatMap(block => block.split(inlineTex).filter((_, index) => index % 2 === 0)).join(' ');
-  const fallback = textLanguage(prose) || 'fa';
+  const fallback = taiLanguage(prose) || 'fa';
   return blocks.map((block, index) => {
     if (index % 2) return mathMarkup(block, true);
     return block.trim().split(/\r?\n/).map(line => {
       if (!line.trim()) return block.trim() ? '<span class="tai-text-break" aria-hidden="true"></span>' : '';
       const segments = line.split(inlineTex);
-      const lang = textLanguage(segments.filter((_, i) => i % 2 === 0).join(' ')) || fallback;
+      const lang = taiLanguage(segments.filter((_, i) => i % 2 === 0).join(' ')) || fallback;
       const isEnglish = lang === 'en';
       const content = segments.map((segment, i) => {
         if (i % 2) return mathMarkup(segment, false);
@@ -437,6 +437,12 @@ function taiCode(block) {
   </div>`;
 }
 
+function taiAccuracy(answer) {
+  return taiLanguage(answer) === 'en'
+    ? '<small class="tai-accuracy" lang="en" dir="ltr">TAI can make mistakes.</small>'
+    : '<small class="tai-accuracy" lang="fa" dir="rtl">ممکن است TAI اشتباه کند.</small>';
+}
+
 function taiTurn(turn) {
   const sources = turn.sources.length ? `<details class="tai-citations"><summary>منابعی که به آن‌ها رجوع کردم</summary>
     <ul>${turn.sources.map(source => `<li><strong>${esc(source.title)} · ${esc(source.locator)}</strong>
@@ -451,6 +457,7 @@ function taiTurn(turn) {
         <button type="button" class="icon-button" data-vote="1" data-turn="${turn.id}" aria-pressed="${turn.vote === 1}" title="پاسخ مفید بود" aria-label="پاسخ مفید بود">${icon('like')}</button>
         <button type="button" class="icon-button" data-vote="-1" data-turn="${turn.id}" aria-pressed="${turn.vote === -1}" title="پاسخ مفید نبود" aria-label="پاسخ مفید نبود">${icon('dislike')}</button>
       </div>
+      ${taiAccuracy(turn.answer)}
     </div></div>
   </article>`;
 }
@@ -715,7 +722,7 @@ function taiAdmin(data) {
       ${data.feedback.map(item => `<article class="tai-review">
         <div class="inline"><span class="badge ${item.vote === 1 ? 'good' : ''}">${item.vote === 1 ? 'مفید' : 'غیرمفید'}</span>
         <strong>${esc(item.name)} · <bdi dir="ltr">${esc(item.username)}</bdi></strong><small>${dateLabel(item.created_at)}</small></div>
-        ${taiText(item.question)}<details><summary>پاسخ TAI</summary>${taiText(item.answer)}${taiCode(item.code)}</details>
+        ${taiText(item.question)}<details><summary>پاسخ TAI</summary>${taiText(item.answer)}${taiCode(item.code)}${taiAccuracy(item.answer)}</details>
       </article>`).join('') || empty('هنوز بازخوردی ثبت نشده است.')}
     </div></section></div>`;
 }
