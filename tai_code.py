@@ -24,11 +24,15 @@ FOLLOWUP = re.compile(
     r'(?:\s+in\s+(?:python|matlab|octave|javascript|julia|excel|r))?[.!?\s]*$|'
     r'^(?:now\s+|then\s+)?in\s+(?:python|matlab|octave|javascript|julia|excel|r)[.!?\s]*$|'
     r'^(?:حالا\s+)?(?:(?:کد|اسکریپت|برنامه)\s*(?:ش|اش)|(?:برای\s+)?(?:همین|این محاسبه)\s+(?:کد|اسکریپت|برنامه))'
-    r'(?:\s+را)?(?:\s+(?:با|به)\s+(?:پایتون|متلب|اکسل))?(?:\s+(?:بده|بنویس|بزن))?[.!؟?\s]*$'
+    r'(?:\s+را)?(?:\s+(?:با|به)\s+(?:پایتون|متلب|اکسل))?(?:\s+(?:بده|بنویس|بزن))?[.!؟?\s]*$|'
+    r'^(?:لطفا[ً]?\s+|حالا\s+)?(?:(?:بهم|به من|برام|برای من)\s+)?'
+    r'(?:(?:ازش|از این|برای همین)\s+)?(?:یه\s+|یک\s+)?(?:نمونه\s+)?(?:کد|اسکریپت|برنامه)'
+    r'(?:\s+(?:ازش|از این|برای همین))?(?:\s+(?:با|به)\s+(?:پایتون|متلب|اکسل))?'
+    r'\s+(?:بده|بنویس|بزن|بدین)(?:\s+(?:ازش|از این|برای همین))?[.!؟?\s]*$'
 )
 CIVIL_OPERATION = re.compile(
     r'\b(?:beams?|bridges?|bending|deflection|truss(?:es)?|girder|rebar|concrete|shear force|structural|stiffness|influence line|'
-    r'stress(?:\s+(?:vs\.?|versus)\s+|\s*[-–—/]\s*|\s+)strain|ultimate tensile strength|'
+    r'stress(?:\s+(?:vs\.?|versus)\s+|\s+and\s+(?:(?:its|the)\s+)?(?:corresponding\s+)?|\s*[-–—/]\s*|\s+)strain|ultimate tensile strength|'
     r'seismic|reinforcement|buckling|foundation|footing|soil|geotech\w*|settlement|hydrometer|sieve|'
     r'pavement|traffic flow|transportation|headway|aadt|runoff|stormwater|hydraulic|hydrology|pipe flow|groundwater|infiltration|evapotranspiration|drainage|reservoir|'
     r'manning|open channel|culvert|weir|earthwork|cut and fill|surveying|leveling|tacheometry|'
@@ -40,6 +44,8 @@ CIVIL_OPERATION = re.compile(
     r'نقشه\s*برداری|ترازیابی|خاکبرداری|خاکریزی|دیوار\s*حائل|فاضلاب|تصفیه\s*آب',
     re.I,
 )
+STRESS = re.compile(r'\bstress\b|تنش', re.I)
+STRAIN = re.compile(r'\bstrain\b|کرنش', re.I)
 OUTSIDE = re.compile(
     r'\b(?:web ?sites?|web ?scrap\w*|web ?crawl\w*|online store|e-?commerce|landing page|'
     r'discord bots?|telegram bots?|chat bots?|login form|authentication|brows(?:er|ing) history|'
@@ -86,7 +92,12 @@ def validate(snippet):
         safe_check = re.sub(r'''(?m)^\s*if\s+__name__\s*==\s*(["'])__main__\1\s*:\s*$''', '', source)
     if OUTSIDE.search(title + ' ' + source) or CAPABILITY.search(safe_check) or '<script' in source.lower():
         return None
-    if not CIVIL_OPERATION.search(title) or (language != 'excel' and not CIVIL_OPERATION.search(source.replace('_', ' '))):
+    if not CIVIL_OPERATION.search(title):
+        return None
+    source_terms = source.replace('_', ' ')
+    stress_strain_inputs = (STRESS.search(title) and STRAIN.search(title)
+                            and STRESS.search(source_terms) and STRAIN.search(source_terms))
+    if language != 'excel' and not (CIVIL_OPERATION.search(source_terms) or stress_strain_inputs):
         return None
     if language == 'excel' and not all(line.lstrip().startswith('=') for line in source.splitlines() if line.strip()):
         return None

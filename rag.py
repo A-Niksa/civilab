@@ -256,6 +256,7 @@ For an eligible code request, you may add a code object to answer or general, fo
 "code":{"language":"python","title":"Simply supported beam deflection","source":"# Beam deflection example
 ..."}.
 Use a lower-case language name. Omit code if you cannot provide an appropriate snippet.
+For an illustrative code answer based on standard methods, use "status":"general" with an empty citations list unless an excerpt directly supports the explanation.
 Use answer only when supplied excerpts support it. Cite one to three exact quotes of 20 to 240
 original characters and only the given IDs. Use general when you can answer reliably without
 relevant excerpts. Use insufficient for in-scope questions needing more information and refused
@@ -573,6 +574,10 @@ def generated(result, sources, response_language='fa', allow_code=False):
             if payload.get('citations') in (None, []):
                 return 'general', answer, [], code
             return 'insufficient', insufficient, [], None
+        # A validated illustrative snippet with an explicitly empty citation
+        # list can be shown as general engineering knowledge.
+        if code and payload.get('citations') == []:
+            return 'general', answer, [], code
         refs = {item['id']:item for item in sources}
         citations = []
         used = set()
