@@ -9,7 +9,7 @@ PYTHON_LIBRARIES = frozenset({
     'numpy', 'scipy', 'sympy', 'matplotlib', 'pandas',
 })
 REQUEST = re.compile(
-    r'\b(?:write|generate|give|implement|provide|debug|show)\b.{0,48}\b(?:programming code|code|function|program|script)\b|'
+    r'\b(?:write|generate|give|gimme|implement|provide|debug|show)\b.{0,48}\b(?:programming code|code|function|program|script)\b|'
     r'\b(?:python|matlab|octave|javascript|julia|excel|r)\s+(?:code|function|program|script|formula)\b|'
     r'\b(?:write|generate|implement|show)\s+(?:me\s+)?(?:python|matlab|octave|javascript|julia)\b|'
     r'\bin\s+(?:python|matlab|octave|javascript|julia|excel)\b|'
@@ -17,16 +17,18 @@ REQUEST = re.compile(
     r'(?:با|به)\s*(?:پایتون|متلب|اکسل)|(?:کد|اسکریپت|برنامه)\s*(?:اش|ش)\s*را'
 )
 FOLLOWUP = re.compile(
-    r'^(?:now\s+|can you\s+|please\s+)?(?:give me|write|show me)\b.{0,70}\b(?:for (?:it|that)|for this calculation)\b|'
+    r'^(?:now\s+|can you\s+|please\s+)?(?:give me|gimme|write|show me)\b.{0,70}\b(?:for (?:it|that)|for this calculation)\b|'
     r'^(?:حالا\s+)?(?:همین|این محاسبه|کدش|اسکریپتش|برنامه اش)\b'
 )
 CIVIL_OPERATION = re.compile(
     r'\b(?:beams?|bridges?|bending|deflection|truss(?:es)?|girder|rebar|concrete|shear force|structural|stiffness|influence line|'
+    r'stress(?:\s+(?:vs\.?|versus)\s+|\s*[-–—/]\s*|\s+)strain|ultimate tensile strength|'
     r'seismic|reinforcement|buckling|foundation|footing|soil|geotech\w*|settlement|hydrometer|sieve|'
     r'pavement|traffic flow|transportation|headway|aadt|runoff|stormwater|hydraulic|hydrology|pipe flow|groundwater|infiltration|evapotranspiration|drainage|reservoir|'
     r'manning|open channel|culvert|weir|earthwork|cut and fill|surveying|leveling|tacheometry|'
     r'cross.slope|asphalt|consolidation|permeability|retaining wall|water treatment|wastewater)\b|'
     r'\bتیر(?:ها|چه)?\b|خمش|خیز|لنگر|خرپا|سازه|بتن|آرماتور|کمانش|لرزه|پی\s*سازی|خاک|ژئوتکنیک|'
+    r'تنش(?:\s+(?:در\s+برابر|بر\s+حسب|و)\s+|\s*[-–—/]\s*|\s+)کرنش|'
     r'هیدرومتر|الک|فونداسیون|شالوده|نشست|تراکم|تحکیم|باربری|مقاومت\s*برشی|ترافیک|هیدرولیک|هیدرولوژی|'
     r'زهکشی|رواناب|مانینگ|کانال\s*باز|افت\s*هد|جریان\s*لوله|راه\s*سازی|روسازی|آسفالت|'
     r'نقشه\s*برداری|ترازیابی|خاکبرداری|خاکریزی|دیوار\s*حائل|فاضلاب|تصفیه\s*آب',
