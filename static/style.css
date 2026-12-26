@@ -404,6 +404,10 @@ dialog::backdrop { background: #050805c9; }
 .tai-help details { margin-top: 9px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; }
 .tai-help summary { cursor: pointer; font-weight: 650; }
 .tai-help details p { margin: 6px 0 0; color: var(--muted); }
+.tai-support-links { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px 6px; }
+.tai-support-channel { justify-content: flex-start; text-align: start; gap: 8px; }
+.tai-support-channel img { flex: none; object-fit: contain; }
+.tai-support-channel bdi { display: block; color: var(--muted); font-size: .75rem; }
 
 .tai-equation { direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; }
 .equation-display {

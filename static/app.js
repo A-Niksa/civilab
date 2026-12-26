@@ -557,7 +557,18 @@ function taiHelp() {
         <p>اگر پاسخت منبع دارد، بخش «منابعی که به آن‌ها رجوع کردم» را باز کن و متن را بررسی کن. با دکمهٔ «پاسخ مفید نبود» می‌توانی نظر خودت را ثبت کنی.</p>
       </details>
       <details><summary>تماس با پشتیبانی</summary>
-        <p>اگر مشکل حل نشد، در تلگرام به <a class="text-link" href="https://t.me/ANiksa" target="_blank" rel="noopener noreferrer"><bdi dir="ltr">@ANiksa</bdi></a> پیام بده. گذرواژه‌ات را در پیام ننویس.</p>
+        <p>اگر مشکل حل نشد، در تلگرام یا بله به پشتیبانی پیام بده.</p>
+        <div class="tai-support-links">
+          <a class="button tai-support-channel" href="https://t.me/ArshaNiksa" target="_blank" rel="noopener noreferrer">
+            <img src="/static/support-telegram.svg" alt="" width="32" height="32">
+            <span>تلگرام <bdi dir="ltr">@ArshaNiksa</bdi></span>
+          </a>
+          <a class="button tai-support-channel" href="https://ble.ir/ArshaNiksaEdu" target="_blank" rel="noopener noreferrer">
+            <img src="/static/support-bale.png" alt="" width="32" height="32">
+            <span>بله <bdi dir="ltr">@ArshaNiksaEdu</bdi></span>
+          </a>
+        </div>
+        <p class="hint">گذرواژه‌ات را در پیام ننویس.</p>
       </details>
     </section></div>`;
 }
